@@ -10,6 +10,11 @@
         "fingerprint": "e0f21940d778595bf7d2e47361cd0e35d6022ce2db7d231ee9912fb283f05af2",
         "native": true,
         "patchedFingerprint": "e0f21940d778595bf7d2e47361cd0e35d6022ce2db7d231ee9912fb283f05af2"
+      },
+      {
+        "fingerprint": "2efb8d4bfbb07c511afd51ee97fb3fe6513cd95ebd85f22eda24332961fa08a2",
+        "native": true,
+        "patchedFingerprint": "2efb8d4bfbb07c511afd51ee97fb3fe6513cd95ebd85f22eda24332961fa08a2"
       }
     ]
   },
@@ -78,6 +83,11 @@
         "module": "17408",
         "fingerprint": "8d1a0cad78ffc16242fec9fd263b3bc1512577e6b91ef68ceab7ce40856e4979",
         "patchedFingerprint": "b7f1190870264ce1ed750e083c9c2b17e32b0ea270164636ae19c71cb21d22b1"
+      },
+      {
+        "module": "55166",
+        "fingerprint": "8d1a0cad78ffc16242fec9fd263b3bc1512577e6b91ef68ceab7ce40856e4979",
+        "patchedFingerprint": "b7f1190870264ce1ed750e083c9c2b17e32b0ea270164636ae19c71cb21d22b1"
       }
     ]
   },
@@ -96,6 +106,11 @@
       },
       {
         "module": "H7KU",
+        "fingerprint": "8d1a0cad78ffc16242fec9fd263b3bc1512577e6b91ef68ceab7ce40856e4979",
+        "patchedFingerprint": "b7f1190870264ce1ed750e083c9c2b17e32b0ea270164636ae19c71cb21d22b1"
+      },
+      {
+        "module": "Q4vP",
         "fingerprint": "8d1a0cad78ffc16242fec9fd263b3bc1512577e6b91ef68ceab7ce40856e4979",
         "patchedFingerprint": "b7f1190870264ce1ed750e083c9c2b17e32b0ea270164636ae19c71cb21d22b1"
       }
@@ -136,6 +151,12 @@
         "fingerprint": "19fef346369e6850993e12036edd40dc719dc8e6686cf0ffce639c8936cd5e7c",
         "savedScope": "conversation",
         "patchedFingerprint": "1e50efc051973ec9346944fcd57712992719885c49a0a3f644b854d033c3cefa"
+      },
+      {
+        "module": "55166",
+        "fingerprint": "44d213bf6c109cd6068ff8ad1aa4ef4818b54e35448a98b6597a3f2aa6874fbe",
+        "savedScope": "conversation",
+        "patchedFingerprint": "996886e840490cc22b15c29e1c26f88cc37dd8f1059bcf4680184d30f810089a"
       }
     ]
   },
@@ -159,6 +180,12 @@
         "fingerprint": "a06e2ac5b6e35f96841c580ff4dbbcddecc358b8af9fbc4c667f0104fadaf78d",
         "savedScope": "conversation",
         "patchedFingerprint": "be394705a10da83d5e4b14434dd9a160983b0ec7097271ef6f310f0510f3a7a6"
+      },
+      {
+        "module": "Q4vP",
+        "fingerprint": "9adaa2f51a952f0337b5c1b68e03ea4f0a29480dbb59883c2114082289a4a768",
+        "savedScope": "conversation",
+        "patchedFingerprint": "d9bd9cca39502a5ed8c7d1cbd1e1fc14a15be37b2c489e8e2fd65c55221e54f4"
       }
     ]
   },
@@ -195,6 +222,11 @@
         "module": "w5vO",
         "fingerprint": "d8c97bd9e5a40c4dc70b38f61b12f846325cb9ab455a3907b9741db5401174b4",
         "patchedFingerprint": "d8c97bd9e5a40c4dc70b38f61b12f846325cb9ab455a3907b9741db5401174b4"
+      },
+      {
+        "module": "w5vO",
+        "fingerprint": "ff15bcc88e363b1b14a36de534cf651f3b35dddcaa4ed101006c2ea0923d86ba",
+        "patchedFingerprint": "ff15bcc88e363b1b14a36de534cf651f3b35dddcaa4ed101006c2ea0923d86ba"
       }
     ]
   },

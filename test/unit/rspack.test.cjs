@@ -82,6 +82,19 @@ test('a shipped standalone app-server host must receive the speed adapter', asyn
     /Cannot recognize Rspack api-ultrafast-backend in standalone entry/);
 });
 
+test('a required main module can move into the standalone app-server host registry', async () => {
+  const requirement = { ...recipe, scope: 'main', module: '123', compatibleVariants: [{ module: '456' }] };
+  const entry = { entry: '.vite/build/app-server-host.js', scope: 'main',
+    source: `(()=>{ var factories={456(m){m.exports=${source};}},cache={};module.exports=factories; })();` };
+  const result = await plan([entry], [requirement]);
+  assert.equal(result.targets.length, 1);
+  assert.equal(result.targets[0].patched.toString(), entry.source.replace(source, patched));
+  await assert.rejects(plan([{ ...entry, source: entry.source.replace('replace(', 'replaceAll(') }], [requirement]),
+    /Cannot recognize Rspack model-name in module 456/);
+  await assert.rejects(plan([{ ...entry, source: entry.source.replace('456(', '789(') }], [requirement]),
+    /Missing Rspack model-name module 123 in main/);
+});
+
 test('a reviewed native model query is retained byte for byte while other lazy modules are patched', async () => {
   const native = 'function(config){return {models:config.models,provider:config.provider};}';
   const query = { kind: 'api-configured-model', module: 'Catalog', scope: 'webview', fingerprint: 'older-query',

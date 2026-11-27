@@ -16,6 +16,18 @@ function modules(source) {
 
 function moduleTable(ast) {
   const tables = [];
+  // Standalone utility bundles keep their numeric module table inside the bootstrap.
+  const bootstrap = ast.body[0]?.expression;
+  if (ast.body.length === 1 && bootstrap?.type === 'CallExpression' &&
+      bootstrap.callee.type === 'ArrowFunctionExpression' && bootstrap.arguments.length === 0) {
+    const declaration = bootstrap.callee.body.body?.[0];
+    for (const binding of declaration?.declarations ?? []) {
+      const table = binding.init;
+      if (table?.type === 'ObjectExpression' && table.properties.length > 0 &&
+          table.properties.every(p => p.type === 'Property' && Number.isSafeInteger(literal(p.key)) &&
+            functionTypes.has(p.value.type))) tables.push(table);
+    }
+  }
   for (const statement of ast.body) {
     if (statement.type === 'ExportNamedDeclaration' && statement.declaration?.type === 'VariableDeclaration') {
       for (const d of statement.declaration.declarations) {
