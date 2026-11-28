@@ -60,6 +60,11 @@
     "path": ["body","body",1,"argument","properties",0,"value","body","body",1,"argument","expressions",1,"arguments",3,"body","body",2,"argument"],
     "allowValues": ["apiKey"],
     "patchedFingerprint": "69cea160cbf0f9ad09c274f49a880c3d0ae4e5c5111cd142d628d18b12a09c46",
+    "standaloneFallback": {
+      "entry": ".vite/build/app-server-host.js",
+      "fingerprint": "9a56882aeb6bfa4cb3404646798e13936d6105c3b8b810572a402bd2ea3f6a9d",
+      "patchedFingerprint": "c6ad795bc60300cfef0373036f1130349b001773abfc108aa692c54cb139eb2a"
+    },
     "compatibleVariants": [
       {
         "module": "26307",
@@ -124,6 +129,12 @@
     "path": ["body","body",0,"argument","body","body",7,"declarations",0,"init","argument","arguments",0,"elements",0,"callee","body","body",3,"argument","test"],
     "allowValues": ["apiKey"],
     "patchedFingerprint": "a3ab38566a5c7d6b9af6b29130327a6684b8d770ef9c27af69e11ec270f0ba37",
+    "standaloneFallback": {
+      "entry": ".vite/build/app-server-host.js",
+      "fingerprint": "08e793837321ac2dbc31a7240e4493959b8f219d495e7c8d93b574748ee400c5",
+      "savedScope": "conversation",
+      "patchedFingerprint": "dfb88d6a1ad8cef0dd622ea72bacb648da1c6fd749c5bb5c2a3dcae75c1b3677"
+    },
     "compatibleVariants": [
       {
         "module": "26307",

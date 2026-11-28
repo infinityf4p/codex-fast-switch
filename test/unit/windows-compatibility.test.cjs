@@ -10,6 +10,10 @@ const vm = require('node:vm');
 const modern = fs.readFileSync(path.join(__dirname, '../fixtures/windows-updater-27194.js'), 'utf8');
 const recent = modern.replace('onInstallUpdatesAborted:',
   'onIdleInstallRegistered:()=>this.onIdleWindowsInstallRegistered?.(),onInstallUpdatesAborted:');
+const current = recent
+  .replace('onBeforeInstall:async()=>{await this.prepareWindowsUpdate?.()}', 'onBeforeInstall:async e=>{await this.prepareWindowsUpdate?.(e)}')
+  .replace('installUpdatesIfAvailable(e="user",t=null)', 'installUpdatesIfAvailable(e="user",t=null,r)')
+  .replace('let r=await n.installUpdatesIfAvailable(e,t);if(!1!==r)', 'let i=await n.installUpdatesIfAvailable(e,t,r);if(!1!==i)');
 
 test('future signed runtime versions are accepted without a per-build hash list', () => {
   const files = ['ChatGPT.exe', 'chrome.dll', 'resources/codex.exe'];
@@ -76,7 +80,7 @@ test('unknown updater interfaces and ambiguous managers are not patched', () => 
 });
 
 test('the reviewed Rspack updater preserves native operations and changes only Windows initialization', () => {
-  for (const source of [modern, recent].flatMap(text => [text, text.replaceAll('"', "'").replaceAll('let ', 'let  ')])) {
+  for (const source of [modern, recent, current].flatMap(text => [text, text.replaceAll('"', "'").replaceAll('let ', 'let  ')])) {
     const patched = adapt(source, { state: 'state', id: 'generation' }, new Set()).toString();
     const methods = text => parse(text).body[0].body.body;
     const unchanged = text => methods(text).filter(m => m.key.name !== 'initializeWindowsUpdater').map(shape);
@@ -84,6 +88,7 @@ test('the reviewed Rspack updater preserves native operations and changes only W
     assert.match(patched, /this\.updater=/);
   }
   for (const changed of [
+    current.replace('await n.installUpdatesIfAvailable(e,t,r)', 'await n.installUpdatesIfAvailable(e,t,null)'),
     recent.replace('this.onIdleWindowsInstallRegistered?.()', 'this.quit()'),
     modern.replace('return this.isUpdateReady&&', 'return this.other&&'),
     modern.replace('await t.checkForUpdates(e)', 'await t.checkForUpdates()'),

@@ -83,9 +83,23 @@ function transform(source, fn, recipe, donor) {
   return result;
 }
 
+function matchFunction(root, candidates, kind, location) {
+  const { shape } = require('./adaptive.cjs');
+  const found = [];
+  walk.full(root, fn => {
+    if (!functionTypes.has(fn.type) || fn.end - fn.start > 16000) return;
+    const fingerprint = shape(fn).fingerprint;
+    const recipe = candidates.find(v => fingerprint === v.fingerprint);
+    if (recipe) found.push({ fn, recipe });
+  });
+  if (found.length !== 1) throw new Error(`Cannot recognize Rspack ${kind} in ${location}.`);
+  return found[0];
+}
+
 function collect(entries, recipes = defaultRecipes) {
-  const { parse, shape } = require('./adaptive.cjs');
+  const { parse } = require('./adaptive.cjs');
   const matches = [];
+  const standalone = new Map();
   const entryPath = entry => entry.entry.replaceAll('\\', '/');
   const applies = (recipe, entry) => recipe.scope === entry.scope && (!recipe.entry || recipe.entry === entryPath(entry));
   // Older builds launch from a module. Newer ones can also bundle an independent utility entry.
@@ -97,25 +111,28 @@ function collect(entries, recipes = defaultRecipes) {
     if (!scoped.length) continue;
     const ast = parse(entry.source);
     const table = moduleTable(ast);
+    if (scoped.some(recipe => recipe.entry)) standalone.set(entry, ast);
     for (const recipe of scoped) {
       const known = variants(recipe);
       const roots = recipe.entry ? [[ast, known, 'standalone entry']] : [...new Set(known.map(v => v.module))]
         .filter(id => table.has(id)).map(id => [table.get(id), known.filter(v => v.module === id), `module ${id}`]);
       for (const [root, candidates, label] of roots) {
-        const found = [];
-        walk.full(root, fn => {
-          if (!functionTypes.has(fn.type) || fn.end - fn.start > 16000) return;
-          const fingerprint = shape(fn).fingerprint;
-          const variant = candidates.find(v => fingerprint === v.fingerprint);
-          if (variant) found.push({ fn, recipe: variant });
-        });
-        if (found.length !== 1) throw new Error(`Cannot recognize Rspack ${recipe.kind} in ${label} (${entry.entry}).`);
-        matches.push({ ...entry, ...found[0], requirement: recipe });
+        const match = matchFunction(root, candidates, recipe.kind, `${label} (${entry.entry})`);
+        matches.push({ ...entry, ...match, requirement: recipe });
       }
     }
   }
   for (const recipe of required) {
-    if (!matches.some(m => m.requirement === recipe)) throw new Error(`Missing Rspack ${recipe.kind} module ${recipe.module} in ${recipe.scope}.`);
+    if (matches.some(m => m.requirement === recipe)) continue;
+    // A scope-hoisted utility can replace the module. An existing module must
+    // still match its fingerprint and cannot fall back after a mismatch.
+    const fallback = recipe.standaloneFallback;
+    const entry = fallback && entries.find(entry => entry.scope === recipe.scope && entryPath(entry) === fallback.entry);
+    if (!entry) throw new Error(`Missing Rspack ${recipe.kind} module ${recipe.module} in ${recipe.scope}.`);
+    const ast = standalone.get(entry) ?? parse(entry.source);
+    standalone.set(entry, ast);
+    const match = matchFunction(ast, [{ ...recipe, ...fallback }], recipe.kind, `standalone entry (${entry.entry})`);
+    matches.push({ ...entry, ...match, requirement: recipe });
   }
   return matches;
 }
@@ -226,7 +243,9 @@ async function planArchive(archive, files) {
     const entryPath = file.replaceAll('\\', '/');
     const info = asar.statFile(archive, file);
     if (info.unpacked || info.link || info.size > 32 * 1024 * 1024) {
-      if (defaultRecipes.some(recipe => recipe.entry === entryPath)) throw new Error(`Unsupported Rspack standalone entry: ${file}.`);
+      if (defaultRecipes.some(recipe => recipe.entry === entryPath || recipe.standaloneFallback?.entry === entryPath)) {
+        throw new Error(`Unsupported Rspack standalone entry: ${file}.`);
+      }
       continue;
     }
     entries.push({ entry: file, scope: entryPath.startsWith('.vite/') ? 'main' : 'webview',

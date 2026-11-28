@@ -1,5 +1,11 @@
 # Tested builds
 
+## 2026-11-28: Windows 30866 compatibility
+
+The installed official package **26.1120.6357.0** supplied app **26.1120.50957 (30866)**. The older helper stopped on the changed model query while the existing patched copy stayed open. Revision **16** reuses the shared model query and picker adapters, recognizes the Windows request and saved-speed functions in the standalone app-server host, and checks the revised Windows updater contract.
+
+An isolated copy passed **642 gate checks**, the embedded ASAR integrity check, and verification of **34** edited archive entries. All **14** native model-query factories matched the official archive byte for byte. Through the actual Speed menu, GPT-6.2 Sol completed a reply in each mode against a loopback endpoint. The requests sent `ultrafast` and `priority` for Ultrafast and Fast. Standard omitted `service_tier`. The local suite passed **262 tests** with **11 skips** and **0 failures**. This run exercised the desktop speed control with a dummy API key and a separate profile.
+
 ## 2026-11-21: Windows 29803 Ultrafast desktop menu
 
 On build **29803**, revision **14** showed only Standard and Fast in the desktop Speed menu. Its app-server ran from a separate utility entry that had not received the speed catalog adapter. Revision **15** recognizes and patches that entry as well as the main bundle. An isolated installed copy passed the embedded ASAR integrity check.

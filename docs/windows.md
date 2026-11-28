@@ -8,6 +8,8 @@ Each update publishes a new directory under `versions` and changes `windows-acti
 
 ## Native Update Button
 
+Revision 16 supports app 26.1120.50957 (30866). The Windows app-server host now contains standalone request and saved-speed functions. The patch verifies those functions when the recognized main modules are absent and checks the revised Windows updater interface. The GPT-6.2 model selection still uses the native catalog.
+
 Revision 15 adds the speed catalog to the separate app-server host used by app 26.1117.41037 (29803). This restores **Ultrafast** in **Settings → General → Speed** for the bundled API-key backend, even when the official app is already on the same build. The updater offers revision 15 as a local patch update.
 
 Revision 14 recognizes app 26.1117.41037 (29803) and its updater's idle-install callback. The new request preparers look up saved speed by conversation ID, retaining the native provider selection and configuration handling. Both process scopes and all lazy UI copies are checked. The native GPT-6.2 Sol / Astra model entries, their capabilities and the model query stay unchanged; the separate backend catalog only gains Ultrafast speed metadata. Updated icon module aliases retain the filled Fast glyph and native compact picker.

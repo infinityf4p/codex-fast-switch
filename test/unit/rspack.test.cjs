@@ -95,6 +95,22 @@ test('a required main module can move into the standalone app-server host regist
     /Missing Rspack model-name module 123 in main/);
 });
 
+test('a scope-hoisted app-server host replaces an absent required module', async () => {
+  const declaration = source.replace('function(', 'function format(');
+  const patchedDeclaration = patched.replace('function(', 'function format(');
+  const host = { entry: '.vite\\build\\app-server-host.js', scope: 'main', source: `${declaration};exports.format=format;` };
+  const main = { ...chunk('main'), entry: '.vite/build/chunk.js', scope: 'main' };
+  const rule = { ...recipe, scope: 'main', standaloneFallback: { entry: '.vite/build/app-server-host.js',
+    fingerprint: shape(parse(declaration).body[0]).fingerprint,
+    patchedFingerprint: fingerprint(patchedDeclaration) } };
+  const result = await plan([host], [rule]);
+  assert.equal(result.targets[0].patched.toString(), `${patchedDeclaration};exports.format=format;`);
+  assert.deepEqual((await plan([main, host], [rule])).targets.map(t => t.entry), [main.entry]);
+  const broken = entry => ({ ...entry, source: entry.source.replace('replace(', 'replaceAll(') });
+  await assert.rejects(plan([host, broken(main)], [rule]), /Cannot recognize Rspack model-name in module Label/);
+  await assert.rejects(plan([broken(host)], [rule]), /Cannot recognize Rspack model-name in standalone entry/);
+});
+
 test('a reviewed native model query is retained byte for byte while other lazy modules are patched', async () => {
   const native = 'function(config){return {models:config.models,provider:config.provider};}';
   const query = { kind: 'api-configured-model', module: 'Catalog', scope: 'webview', fingerprint: 'older-query',

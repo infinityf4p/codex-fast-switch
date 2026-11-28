@@ -20,5 +20,16 @@
       "checkForUpdates": "5f86f2ad0337ba291a24639216ff597227f44675a3079b638e2e93d5585bf0d3",
       "installUpdatesIfAvailable": "ff4b8adb3c2d03276b44e8729ba19209bdadd8b1cecc9a9ba200f6eecddb9b07"
     }
+  },
+  {
+    "build": "30866",
+    "methods": {
+      "initializeWindowsUpdater": "7fd92e3dd769102bc19b6d0a68fffb8d39c0081eadd0ad69b5c35cffa3f23a8a",
+      "setUpdateReady": "9bce19beae603c1dc5a86b13cc584085e22fe1cd0dab661c0192600d3ffcef70",
+      "setUpdateLifecycleState": "04aa1903ddfe7935434875534f6e2332a0f974aeff0569648ef96a4d879fc93c",
+      "getIsUpdateReady": "2f78026caa9752a004a99ab87c38eb9f06ed92f4ca326078ff207ac88f87d94b",
+      "checkForUpdates": "5f86f2ad0337ba291a24639216ff597227f44675a3079b638e2e93d5585bf0d3",
+      "installUpdatesIfAvailable": "cc73e93906f905811a9d39a63d6b5f2f1f82e421921c7b57cdcf6c3a9f63bb8e"
+    }
   }
 ]
