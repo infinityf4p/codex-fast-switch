@@ -2,6 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { createHash } = require('node:crypto');
 
 // Electron stores this marker immediately before the integrity-slot fields in
 // the framework's __DATA_CONST,__asar_integrity section.
@@ -153,6 +154,41 @@ function disableForApp(app) {
   };
 }
 
+function dictionaryDigest(dictionary) {
+  const hash = createHash('sha256');
+  for (const key of Object.keys(dictionary).sort()) {
+    const entry = dictionary[key];
+    if (entry?.algorithm !== 'SHA256' || !/^[0-9a-f]{64}$/.test(entry.hash)) {
+      throw new Error(`Unsupported Electron ASAR integrity entry: ${key}.`);
+    }
+    hash.update(key).update(entry.algorithm).update(entry.hash);
+  }
+  return hash.digest();
+}
+
+function updateDictionary(app, original, updated) {
+  const slot = inspectApp(app);
+  if (!slot.supported || slot.version !== 1 || slot.used !== 1) {
+    throw new Error('Cannot recognize the split Electron ASAR integrity dictionary.');
+  }
+  const expected = dictionaryDigest(original);
+  const replacement = dictionaryDigest(updated);
+  const offset = slot.usedOffset + 2;
+  const fd = fs.openSync(slot.binary, 'r+');
+  try {
+    const current = Buffer.alloc(expected.length);
+    if (fs.readSync(fd, current, 0, current.length, offset) !== current.length || !current.equals(expected)) {
+      throw new Error('Original Electron ASAR integrity dictionary digest did not match.');
+    }
+    if (replacement.equals(current)) return slot;
+    if (fs.writeSync(fd, replacement, 0, replacement.length, offset) !== replacement.length) {
+      throw new Error('Could not update the Electron ASAR integrity dictionary digest.');
+    }
+    fs.fsyncSync(fd);
+    return { ...slot, changed: true };
+  } finally { fs.closeSync(fd); }
+}
+
 module.exports = {
   SENTINEL,
   MIN_FRAMEWORK_BYTES,
@@ -162,5 +198,6 @@ module.exports = {
   inspectApp,
   disableSlot,
   disableForApp,
+  updateDictionary,
   frameworkRootForBinary,
 };

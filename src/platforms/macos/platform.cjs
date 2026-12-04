@@ -35,8 +35,10 @@ function discoverApp(explicit) {
   return unique[0];
 }
 const binaryPath = app => path.join(app, 'Contents/MacOS', metadata(app).executable);
+const webviewArchivePath = app => path.join(app, 'Contents/Resources/webview.asar');
 const identityFiles = app => ['Contents/Info.plist', `Contents/MacOS/${metadata(app).executable}`,
   'Contents/_CodeSignature/CodeResources', 'Contents/Resources/app.asar',
+  ...fs.existsSync(webviewArchivePath(app)) ? ['Contents/Resources/webview.asar'] : [],
   ...fs.existsSync(path.join(app, 'Contents/Resources/codex-fast-service-tiers.json'))
     ? ['Contents/Resources/codex-fast-service-tiers.json'] : []];
 function assertStopped(app) {
@@ -94,5 +96,5 @@ function assertRuntime(node) {
   if (!(major > 22 || (major === 22 && minor >= 12))) throw new Error('Node.js 22.12 or newer is required.');
   return node;
 }
-module.exports = { requireMac, metadata, discoverApp, binaryPath, identityFiles, assertStopped, assertRuntime,
+module.exports = { requireMac, metadata, discoverApp, binaryPath, webviewArchivePath, identityFiles, assertStopped, assertRuntime,
   isRunning, runningPids, forceQuit, isSparkleUpdater, sparkleBusy, requestQuit, openApp };

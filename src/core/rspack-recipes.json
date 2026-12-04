@@ -41,7 +41,13 @@
     "entry": ".vite/build/app-server-host.js",
     "scope": "main",
     "fingerprint": "367753a50aa6726f425d569d65d074d942b1bf50459b9098ab40a2d4bdc7eae6",
-    "patchedFingerprint": "4aba30a74fda02038ce9d2ce1a0a7a855c95cd97dc41e3e5a3236993cbd6eb37"
+    "patchedFingerprint": "4aba30a74fda02038ce9d2ce1a0a7a855c95cd97dc41e3e5a3236993cbd6eb37",
+    "compatibleVariants": [
+      {
+        "fingerprint": "86c0ac64eeef6f4d9fbf18fcaa010318dae4a31daece1f6e3d46c831cae962ce",
+        "patchedFingerprint": "bbbc0ca683915b20bbec3e742ab10d1bee590fbbb008ec7a84f0c2b1ca9bc8d3"
+      }
+    ]
   },
   {
     "kind": "ui",
@@ -93,6 +99,11 @@
         "module": "55166",
         "fingerprint": "8d1a0cad78ffc16242fec9fd263b3bc1512577e6b91ef68ceab7ce40856e4979",
         "patchedFingerprint": "b7f1190870264ce1ed750e083c9c2b17e32b0ea270164636ae19c71cb21d22b1"
+      },
+      {
+        "module": "69475",
+        "fingerprint": "b8228e822cc39b0e23ac1bb14348f8e44a489c07bd6e5e2e474c4a85ad876dd7",
+        "patchedFingerprint": "81f84d54b208732bd0b740ae8bb9f1eec4971479fa614fa473b9891273e24795"
       }
     ]
   },
@@ -168,6 +179,12 @@
         "fingerprint": "44d213bf6c109cd6068ff8ad1aa4ef4818b54e35448a98b6597a3f2aa6874fbe",
         "savedScope": "conversation",
         "patchedFingerprint": "996886e840490cc22b15c29e1c26f88cc37dd8f1059bcf4680184d30f810089a"
+      },
+      {
+        "module": "69475",
+        "fingerprint": "d529fdf5afa553b8a9bb23c62f74e3b6f9c250dcb923b3f8ba7a9a5427f608aa",
+        "savedScope": "conversation",
+        "patchedFingerprint": "ceebc81bfb66de14fbc25ae19ee212887e917e27df9854ec91e30ac77719e094"
       }
     ]
   },
@@ -238,6 +255,11 @@
         "module": "w5vO",
         "fingerprint": "ff15bcc88e363b1b14a36de534cf651f3b35dddcaa4ed101006c2ea0923d86ba",
         "patchedFingerprint": "ff15bcc88e363b1b14a36de534cf651f3b35dddcaa4ed101006c2ea0923d86ba"
+      },
+      {
+        "module": "tEPw",
+        "fingerprint": "f4e0ea73322e904784eca0659d2d592be85fcb0448dc6e3bb830eb036583981b",
+        "patchedFingerprint": "f4e0ea73322e904784eca0659d2d592be85fcb0448dc6e3bb830eb036583981b"
       }
     ]
   },
@@ -273,6 +295,11 @@
       },
       {
         "module": "w5vO",
+        "fingerprint": "7aab8a5049062769b98f75dabe8808557a8b9ee2dc26d95a0fc0c585c84d780c",
+        "patchedFingerprint": "7aab8a5049062769b98f75dabe8808557a8b9ee2dc26d95a0fc0c585c84d780c"
+      },
+      {
+        "module": "tEPw",
         "fingerprint": "7aab8a5049062769b98f75dabe8808557a8b9ee2dc26d95a0fc0c585c84d780c",
         "patchedFingerprint": "7aab8a5049062769b98f75dabe8808557a8b9ee2dc26d95a0fc0c585c84d780c"
       }

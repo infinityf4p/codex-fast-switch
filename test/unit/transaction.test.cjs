@@ -62,6 +62,7 @@ async function fixture(t) {
     },
     './signing.cjs': signing,
     './platform.cjs': {
+      webviewArchivePath: app => path.join(app, 'Contents/Resources/webview.asar'),
       identityFiles: () => [...files, 'Contents/Resources/app.asar'],
       assertStopped: target => {
         if (target === app && f.running) throw Object.assign(new Error('running'), { code: 'APP_RUNNING' });

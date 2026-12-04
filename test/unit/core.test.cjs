@@ -10,7 +10,7 @@ const { PassThrough } = require('node:stream');
 const { finished } = require('node:stream/promises');
 const { EventEmitter } = require('node:events');
 const adaptive = require('../../src/core/adaptive.cjs');
-const { patchArchive, sha256 } = require('../../src/core/archive.cjs');
+const { patchArchive, patchArchiveEntries, sha256 } = require('../../src/core/archive.cjs');
 const tx = require('../../src/platforms/macos/transaction.cjs');
 const automatic = require('../../src/platforms/macos/automatic.cjs');
 const { probeEnvironment, probeConfig, chooseModel } = require('../support/probe.cjs');
@@ -184,7 +184,7 @@ test('split and renamed chunks are patched with integrity hashes and unrelated b
     ? { ...recipe, requires: ['saved-request'] } : recipe)), /Cannot uniquely recognize saved-request/);
   assert.equal(plan.targets.length, 3);
   assert.equal(plan.checks.length, 12);
-  for (const target of plan.targets) patchArchive(archive, target.entry, () => target.patched);
+  patchArchiveEntries(archive, plan.targets.toReversed().map(target => ({ entry: target.entry, transform: () => target.patched })));
   assert.deepEqual(asar.extractFile(archive, 'untouched.bin'), unrelated);
   for (const target of plan.targets) {
     assert.deepEqual(asar.extractFile(archive, target.entry), target.patched);
@@ -204,6 +204,12 @@ test('missing or damaged archive entries cannot be patched', async t => {
   const archive = path.join(root, 'app.asar');
   await finished(await asar.createPackage(source, archive));
   assert.throws(() => patchArchive(archive, 'missing', bytes => bytes), /not a packed/);
+  const before = fs.readFileSync(archive);
+  assert.throws(() => patchArchiveEntries(archive, [
+    { entry: 'test.js', transform: () => Buffer.from('changed') },
+    { entry: 'missing', transform: bytes => bytes },
+  ]), /not a packed/);
+  assert.deepEqual(fs.readFileSync(archive), before);
   const data = fs.readFileSync(archive);
   data[data.length - 1] ^= 1;
   fs.writeFileSync(archive, data);

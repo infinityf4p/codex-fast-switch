@@ -237,7 +237,7 @@ function isRspack(archive, files) {
   });
 }
 
-async function planArchive(archive, files) {
+function archiveEntries(archive, files) {
   const entries = [];
   for (const file of files) {
     const entryPath = file.replaceAll('\\', '/');
@@ -251,7 +251,21 @@ async function planArchive(archive, files) {
     entries.push({ entry: file, scope: entryPath.startsWith('.vite/') ? 'main' : 'webview',
       source: asar.extractFile(archive, file).toString('utf8') });
   }
-  return plan(entries);
+  return entries;
 }
 
-module.exports = { modules, collect, transform, plan, validate, isRspack, planArchive };
+async function planArchive(archive, files) {
+  return plan(archiveEntries(archive, files));
+}
+
+async function planSplitArchives(main, webview) {
+  asar.uncacheAll();
+  const scripts = archive => asar.listPackage(archive).map(file => file.replaceAll('\\', '/').slice(1))
+    .filter(file => file.endsWith('.js') && (file.startsWith('.vite/build/') || file.startsWith('webview/')));
+  const mainFiles = scripts(main), webviewFiles = scripts(webview);
+  if (mainFiles.some(file => file.startsWith('webview/')) || webviewFiles.some(file => file.startsWith('.vite/')) ||
+      !isRspack(webview, webviewFiles)) throw new Error('Cannot recognize the split Codex webview archive.');
+  return plan([...archiveEntries(main, mainFiles), ...archiveEntries(webview, webviewFiles)]);
+}
+
+module.exports = { modules, collect, transform, plan, validate, isRspack, planArchive, planSplitArchives };

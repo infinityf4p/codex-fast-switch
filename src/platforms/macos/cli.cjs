@@ -5,7 +5,6 @@ const tx = require('./transaction.cjs');
 const automatic = require('./automatic.cjs');
 const storage = require('./storage.cjs');
 const { discoverApp, requireMac } = require('./platform.cjs');
-const { planArchive } = require('../../core/adaptive.cjs');
 
 async function waitForOperation(operation) {
   const deadline = Date.now() + 60000;
@@ -55,7 +54,7 @@ async function main(args = process.argv.slice(2)) {
   if (command === 'doctor') {
     tx.verify(app, !tx.marker(app));
     if (tx.marker(app)) return { app, ...tx.version(app), status: 'patched', marker: tx.marker(app) };
-    const plan = await planArchive(tx.archivePath(app));
+    const plan = await tx.planApp(app);
     return { app, ...tx.version(app), status: 'recognized', gateCases: plan.checks.length,
       targets: plan.targets.map(item => ({ entry: item.entry, kinds: item.kinds })) };
   }

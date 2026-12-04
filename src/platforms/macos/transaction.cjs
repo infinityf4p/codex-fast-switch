@@ -4,8 +4,8 @@ const os = require('node:os');
 const crypto = require('node:crypto');
 const { execFileSync } = require('node:child_process');
 const asar = require('@electron/asar');
-const { sha256, patchArchive } = require('../../core/archive.cjs');
-const { assertStopped, identityFiles, discoverApp } = require('./platform.cjs');
+const { sha256, patchArchiveEntries } = require('../../core/archive.cjs');
+const { assertStopped, identityFiles, discoverApp, webviewArchivePath } = require('./platform.cjs');
 const { planArchive } = require('../../core/adaptive.cjs');
 const signing = require('./signing.cjs');
 const updateHook = require('./update-hook.cjs');
@@ -75,26 +75,39 @@ function checkedRecord(state, app) {
 
 async function stage(app, destination, plan, metadata, state) {
   const identity = signing.ensureIdentity(state);
-  const update = updateHook.plan(archivePath(app));
+  const mainArchive = archivePath(app);
+  const update = updateHook.plan(mainArchive);
   const targets = mergeTargets(plan.targets, update);
+  const split = plan.splitWebview;
+  const isWebview = target => target.entry.replaceAll('\\', '/').startsWith('webview/');
+  const mainTargets = split ? targets.filter(target => !isWebview(target)) : targets;
+  const cache = split && invalidateCodeCache(mainArchive, mainTargets);
+  if (cache) mainTargets.push(cache);
   execFileSync('/bin/cp', ['-cR', app, destination]);
-  let hashes;
-  for (const target of targets) {
-    hashes = patchArchive(archivePath(destination), target.entry, bytes => {
+  const plist = path.join(destination, 'Contents/Info.plist');
+  const readIntegrity = () => JSON.parse(execFileSync('/usr/bin/plutil', ['-extract', 'ElectronAsarIntegrity', 'json', '-o', '-', plist]));
+  const originalIntegrity = split ? readIntegrity() : null;
+  const patch = (archive, edits) => {
+    const key = `Resources/${path.basename(archive)}`;
+    if (originalIntegrity && originalIntegrity[key]?.hash !== sha256(asar.getRawHeader(archive).headerString)) {
+      throw new Error(`Original ASAR header hash did not match: ${key}.`);
+    }
+    const hashes = patchArchiveEntries(archive, edits.map(target => ({ entry: target.entry, transform: bytes => {
       if (sha256(bytes) !== target.sourceSha256) throw new Error('Source changed during staging.');
       return target.patched;
-    });
-  }
+    } })));
+    execFileSync('/usr/libexec/PlistBuddy', ['-c',
+      `Set :ElectronAsarIntegrity:${key}:hash ${hashes.headerSha256}`, plist]);
+    return hashes.patchedArchiveSha256;
+  };
+  const archiveSha256 = patch(archivePath(destination), mainTargets);
+  const webviewArchiveSha256 = split ? patch(webviewArchivePath(destination), targets.filter(isWebview)) : null;
   updateHook.copyResources(destination, app, state);
   const backendServiceTiers = plan.targets.some(t => t.kinds?.includes('api-ultrafast-backend'))
     ? require('../../core/backend-catalog.cjs').copy(app, destination, 'darwin') : null;
   const storageHelper = storage.copyBridge(destination, app, state);
-  execFileSync('/usr/libexec/PlistBuddy', ['-c',
-    `Set :ElectronAsarIntegrity:Resources/app.asar:hash ${hashes.headerSha256}`, path.join(destination, 'Contents/Info.plist')]);
-  // Electron 154+ embeds a digest of the ASAR integrity dictionary in its
-  // framework. Changing Info.plist without disabling that stale slot makes
-  // Electron fail closed before the app window can start.
-  const integrity = electronIntegrity.disableForApp(destination);
+  const integrity = split ? electronIntegrity.updateDictionary(destination, originalIntegrity, readIntegrity()) :
+    electronIntegrity.disableForApp(destination);
   if (integrity.changed) {
     signing.signFramework(integrity.framework, state, { identity, expectedCertificateSha256: identity.certificateSha256 });
   }
@@ -102,11 +115,30 @@ async function stage(app, destination, plan, metadata, state) {
     ...(backendServiceTiers ? { backendServiceTiers } : {}),
     ...(storageHelper ? { storageHelper } : {}),
     signingCertificateSha256: identity.certificateSha256,
-    archiveSha256: hashes.patchedArchiveSha256, entries: targets.map(target => ({ entry: target.entry, sha256: sha256(target.patched) })) });
+    archiveSha256, ...(webviewArchiveSha256 ? { webviewArchiveSha256 } : {}),
+    entries: (cache ? [...targets, cache] : targets).map(target => ({ entry: target.entry, sha256: sha256(target.patched) })) });
   clearFinderInfo(destination);
   signing.sign(destination, state, { entitlements: path.join(__dirname, 'local-entitlements.plist'),
     identity, expectedCertificateSha256: identity.certificateSha256 });
   return identity.certificateSha256;
+}
+
+function invalidateCodeCache(archive, targets) {
+  const entry = '.owl-cjs-cache.json';
+  if (!Object.hasOwn(asar.getRawHeader(archive).header.files, entry)) return null;
+  const bytes = asar.extractFile(archive, entry);
+  const manifest = JSON.parse(bytes);
+  const stale = targets.filter(target => Object.hasOwn(manifest, target.entry));
+  if (!stale.length) return null;
+  for (const target of stale) delete manifest[target.entry];
+  return { entry, sourceSha256: sha256(bytes), patched: Buffer.from(JSON.stringify(manifest)) };
+}
+
+async function planApp(app) {
+  const main = archivePath(app), webview = webviewArchivePath(app);
+  if (!fs.existsSync(webview)) return planArchive(main);
+  const plan = await require('../../core/rspack.cjs').planSplitArchives(main, webview);
+  return { ...plan, splitWebview: true };
 }
 
 function mergeTargets(targets, extra) {
@@ -195,7 +227,7 @@ async function install(app = discoverApp(), state = DEFAULT_STATE, { check, onPh
   const original = fingerprint(app);
   const appVersion = version(app);
   onPhase('recognizing');
-  const plan = await planArchive(archivePath(app));
+  const plan = await planApp(app);
   fs.mkdirSync(state, { recursive: true, mode: 0o700 });
   signing.ensureIdentity(state, { expectedCertificateSha256: checkedRecord(state, app)?.signingCertificateSha256 });
   if (fs.statSync(state).dev !== fs.statSync(app).dev) throw new Error('App and backup must be on the same filesystem.');
@@ -280,4 +312,4 @@ function restore(app = discoverApp(), state = DEFAULT_STATE) {
   return rollback(state, record, 'restored');
 }
 module.exports = { DEFAULT_STATE, PATCH_ID, PATCH_REVISION, MARKER, archivePath, fingerprint, same, saveJson,
-  readJson, verify, version, marker, withLock, stage, mergeTargets, swap, recover, install, restore, checkedRecord, recordPath };
+  readJson, verify, version, marker, withLock, stage, mergeTargets, swap, recover, install, restore, checkedRecord, recordPath, planApp };
