@@ -15,6 +15,11 @@
         "fingerprint": "2efb8d4bfbb07c511afd51ee97fb3fe6513cd95ebd85f22eda24332961fa08a2",
         "native": true,
         "patchedFingerprint": "2efb8d4bfbb07c511afd51ee97fb3fe6513cd95ebd85f22eda24332961fa08a2"
+      },
+      {
+        "fingerprint": "b620e4d0465c9cccfd2d0c38aee43be1632bfeea073dcd5923a4b975c9eba0c4",
+        "native": true,
+        "patchedFingerprint": "b620e4d0465c9cccfd2d0c38aee43be1632bfeea073dcd5923a4b975c9eba0c4"
       }
     ]
   },
@@ -33,6 +38,11 @@
         "module": "75895",
         "fingerprint": "6c7b81c246c5258169b34d165a1e44567d60598163f0ef7f0c2ce1d0aa886d17",
         "patchedFingerprint": "5cd7ac8cabbde62e1845732664bec0a7ca01a88435bc2b48cea3ed39b1fbcf23"
+      },
+      {
+        "module": "65794",
+        "fingerprint": "81d095e7ac0f98faf96db91815973aea4310644baf597df9ba8c3622dcd788ed",
+        "patchedFingerprint": "820cf1f65f4064484b78a1b3092dcb662cd4a2ea8121d9c2e8b9edc0f1515b59"
       }
     ]
   },
@@ -46,6 +56,10 @@
       {
         "fingerprint": "86c0ac64eeef6f4d9fbf18fcaa010318dae4a31daece1f6e3d46c831cae962ce",
         "patchedFingerprint": "bbbc0ca683915b20bbec3e742ab10d1bee590fbbb008ec7a84f0c2b1ca9bc8d3"
+      },
+      {
+        "fingerprint": "b95782015ececef9e2235aac9290c75d850c86d8730e9883f51c17899359de2f",
+        "patchedFingerprint": "5cc3e9f38228050526b8932a0112c3dab7b79c30e1acf09137db77d92c5c697f"
       }
     ]
   },
@@ -104,6 +118,11 @@
         "module": "69475",
         "fingerprint": "b8228e822cc39b0e23ac1bb14348f8e44a489c07bd6e5e2e474c4a85ad876dd7",
         "patchedFingerprint": "81f84d54b208732bd0b740ae8bb9f1eec4971479fa614fa473b9891273e24795"
+      },
+      {
+        "module": "26089",
+        "fingerprint": "1766fd5ca6aaf20b6de5fc455aff46b7401023ea3ed5f13b0ca2700d19ff8acd",
+        "patchedFingerprint": "779793482256d69e7efb3c7bfbca6bee56af308e245ebbd4abf43c58bfb897a1"
       }
     ]
   },
@@ -127,6 +146,11 @@
       },
       {
         "module": "Q4vP",
+        "fingerprint": "8d1a0cad78ffc16242fec9fd263b3bc1512577e6b91ef68ceab7ce40856e4979",
+        "patchedFingerprint": "b7f1190870264ce1ed750e083c9c2b17e32b0ea270164636ae19c71cb21d22b1"
+      },
+      {
+        "module": "ESPJ",
         "fingerprint": "8d1a0cad78ffc16242fec9fd263b3bc1512577e6b91ef68ceab7ce40856e4979",
         "patchedFingerprint": "b7f1190870264ce1ed750e083c9c2b17e32b0ea270164636ae19c71cb21d22b1"
       }
@@ -185,6 +209,12 @@
         "fingerprint": "d529fdf5afa553b8a9bb23c62f74e3b6f9c250dcb923b3f8ba7a9a5427f608aa",
         "savedScope": "conversation",
         "patchedFingerprint": "ceebc81bfb66de14fbc25ae19ee212887e917e27df9854ec91e30ac77719e094"
+      },
+      {
+        "module": "26089",
+        "fingerprint": "830f4abdfbf51c3ae514590afb5df7fa7dcfa4e5e59072104ccfb1c0a79feedc",
+        "savedScope": "conversation",
+        "patchedFingerprint": "c1a5cdd558fdf8cf837e60231a88c37ed0c299fbd4275c8594d83d7f9cc93321"
       }
     ]
   },
@@ -214,6 +244,12 @@
         "fingerprint": "9adaa2f51a952f0337b5c1b68e03ea4f0a29480dbb59883c2114082289a4a768",
         "savedScope": "conversation",
         "patchedFingerprint": "d9bd9cca39502a5ed8c7d1cbd1e1fc14a15be37b2c489e8e2fd65c55221e54f4"
+      },
+      {
+        "module": "ESPJ",
+        "fingerprint": "ed33ff891b43b740a52d09e64cb0c46315f54c28e7a2c2d8c88762fc894072c1",
+        "savedScope": "conversation",
+        "patchedFingerprint": "708c6ed5a30698cdf609312527e9d86e648d28ba5e15480c0f8291822e3d2306"
       }
     ]
   },
@@ -260,6 +296,11 @@
         "module": "tEPw",
         "fingerprint": "f4e0ea73322e904784eca0659d2d592be85fcb0448dc6e3bb830eb036583981b",
         "patchedFingerprint": "f4e0ea73322e904784eca0659d2d592be85fcb0448dc6e3bb830eb036583981b"
+      },
+      {
+        "module": "tEPw",
+        "fingerprint": "c3a378a0d88b3fc818b50dacab606f6b40fc62c08d9531fe4707764c0f403336",
+        "patchedFingerprint": "c3a378a0d88b3fc818b50dacab606f6b40fc62c08d9531fe4707764c0f403336"
       }
     ]
   },
@@ -276,6 +317,10 @@
       },
       {
         "module": "w2sm",
+        "fingerprint": "7230f312baabcc5a88f7b13521480d42ee6d644b1e8ed91a29673ea7c045049a"
+      },
+      {
+        "module": "uNXp",
         "fingerprint": "7230f312baabcc5a88f7b13521480d42ee6d644b1e8ed91a29673ea7c045049a"
       }
     ]
