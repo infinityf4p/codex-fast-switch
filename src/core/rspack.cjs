@@ -82,7 +82,12 @@ function transform(source, fn, recipe, donor) {
     result = source.slice(fn.start, start) + value + source.slice(end, fn.end);
   }
   const output = readFunction(result);
-  const verified = recipe.fingerprintPath ? at(output, recipe.fingerprintPath) : output;
+  let verified = recipe.fingerprintPath ? at(output, recipe.fingerprintPath) : output;
+  if (recipe.kind === 'api-ultrafast-backend' && recipe.fingerprintPath) {
+    // The injected helper has its own scope. Its local names can coincide
+    // with names in the original host without sharing their bindings.
+    verified = { ...verified, callee: shape(verified.callee).fingerprint };
+  }
   if (shape(verified).fingerprint !== recipe.patchedFingerprint) throw new Error(`Unexpected Rspack ${recipe.kind} transform.`);
   return result;
 }
@@ -102,6 +107,9 @@ function matchFunction(root, candidates, location, source) {
         fn.body.body.at(-1)?.argument?.type !== 'ObjectExpression') return;
     const fingerprint = adaptive.shape(fn).fingerprint;
     let recipe = candidates.find(v => fingerprint === v.fingerprint);
+    if (!recipe && rule.kind === 'api-ultrafast-backend') {
+      recipe = require('./backend-speed.cjs').recognizeLaunch(fn, rule, adaptive);
+    }
     if (!recipe && rule.contract) {
       if (rule.contract === 'rspack-submission') recipe = require('./request-gate.cjs').recognize(fn, rule, adaptive);
       if (rule.contract === 'rspack-saved') recipe = require('./request-gate.cjs').recognizeSaved(fn, rule, adaptive);

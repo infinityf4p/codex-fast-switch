@@ -52,7 +52,11 @@ Run in PowerShell:
 
 Or download and double-click [install.cmd](https://infinityf4p.github.io/codex-fast-switch/install.cmd). No manual extraction or npm dependency installation is required.
 
-Run the current installer once to update an existing monitor. Then use Update inside **Codex Fast**. After a Microsoft Store update, the monitor syncs the copy on normal exit. Opening it again also checks for changes. Timestamp changes alone do not trigger a new copy. Once the new copy is running and its predecessor passes verification, the monitor keeps that predecessor for rollback and skips copies in use or with unclear ownership.
+**To update Codex**, use Update inside **Codex Fast**. After a Microsoft Store update, the monitor syncs the copy on normal exit. Opening it again also checks for changes. Compatible builds use the installed rules automatically. Timestamp changes alone do not trigger a new copy.
+
+**To update Fast Switch**, run the current `install.cmd` once. The monitor never downloads new tools in the background. If a new Codex build changes the speed logic or updater interface incompatibly, the current copy stays available until you install compatible tools.
+
+Windows protects [Store application files](https://learn.microsoft.com/en-us/windows/msix/desktop/desktop-to-uwp-behind-the-scenes). Fast Switch leaves those files intact and edits a local copy. Once the new copy is running and its predecessor passes verification, the monitor keeps that predecessor for rollback and skips copies in use or with unclear ownership.
 
 Windows keeps patched copies in `%LOCALAPPDATA%\Codex Fast Switch\versions\<id>\app`. Use the stable **Codex Fast** Start menu shortcut or `Open Codex Fast.cmd` from the ZIP; the launcher reads the active generation and checks for a newer installed official version before opening a stopped copy.
 

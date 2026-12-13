@@ -2,6 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const store = require('./store.cjs');
 const platform = require('./platform.cjs');
+const handoff = require('./update-handoff.cjs');
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const files = new Set(['windows.json', 'windows-active.json', 'windows-status.json', 'windows-monitor.log', 'windows-update.json', 'windows-store-update.json', 'windows-official-update.json']);
 const directories = new Set(['versions', 'agent', 'watcher', 'automatic.lock']);
@@ -66,7 +67,7 @@ function plan(state, { allowInstalledRuntime = false } = {}) {
 
 // Called only by the idle monitor under the installation lock. Use the
 // previous active pointer, not directory timestamps, to select the rollback.
-function prune(state, active, { processes = platform.processes } = {}) {
+function prune(state, active, { processes = platform.processes, now = Date.now } = {}) {
   if (active?.phase !== 'installed' || !active.previousId || active.id === active.previousId) return;
   const { apps, roots } = plan(state, { allowInstalledRuntime: true });
   const rollback = roots.find(dir => path.basename(dir) === active.previousId);
@@ -75,8 +76,19 @@ function prune(state, active, { processes = platform.processes } = {}) {
     Number(path.basename(dir).split('-')[0]) < Number(active.previousId.split('-')[0]));
   if (!older.length) return;
   const job = store.readOptional(path.join(state, 'windows-update.json'));
-  if (job?.reopen || ['preparing', 'waiting-for-exit', 'installing', 'reopening'].includes(job?.status) ||
-      fs.readdirSync(state).some(name => /^windows-update-[a-f0-9-]{36}\.json$/.test(name))) return 'pending';
+  if (job?.reopen || ['preparing', 'waiting-for-exit', 'installing', 'reopening'].includes(job?.status)) return 'pending';
+  for (const file of fs.readdirSync(state)) {
+    const match = /^windows-update-([a-f0-9-]{36})\.json$/.exec(file);
+    if (!match) continue;
+    // Old interrupted handoffs can outlive several builds. Keep their records.
+    // Unknown, unreadable and live tickets still block cleanup.
+    try {
+      const ticket = store.readOptional(handoff.ticketPath(state, match[1]));
+      if (ticket?.token !== match[1] || !/^\d+-[a-f0-9-]{36}$/.test(ticket.id) ||
+          !['starting', 'ready', 'install', 'cancelled', 'failed'].includes(ticket.status) ||
+          !handoff.expired(ticket, now())) return 'pending';
+    } catch { return 'pending'; }
+  }
   const running = new Set(processes(apps).map(p => p.path.toLowerCase()));
   const inUse = app => running.has(platform.binaryPath(app).toLowerCase());
   if (!inUse(active.app) || older.some(dir => inUse(path.join(dir, 'app')))) return 'pending';

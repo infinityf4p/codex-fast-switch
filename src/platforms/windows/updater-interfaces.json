@@ -7,11 +7,11 @@
   },
   "operations": [
     {
-      "initializeWindowsUpdater": "ccd2cb686f006c5727f90f341ae373f0b8e612e1783e85a84d87a1516daa4f5b",
+      "initializeWindowsUpdater": "5d1765d9da797079a326ae1eb2d2c4f5b6395f881e1f121e909228aa1726d4c9",
       "installUpdatesIfAvailable": "e6ea60dea68062b8c52ceeb4f06555d9605b5fc650e1c71111a6a810d33ebf5d"
     },
     {
-      "initializeWindowsUpdater": "998b32899e7136d3d3900a14085e1070086ac04987723f8d0670ab245f5a1084",
+      "initializeWindowsUpdater": "f7433072c57ad332a8d1b7999c93627a8bd189797037f7570b23d0568f0e0fac",
       "installUpdatesIfAvailable": "1457fb2d4899eacced842a349180af149f1e239313804d6801bc67f7c5c4bb71"
     }
   ]

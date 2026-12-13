@@ -211,7 +211,7 @@
   {
     "kind": "request",
     "module": "71817",
-    "anchors": ["submissionOptions","serviceTier","getAccount","getConversation","readPermissionRefreshEnabled"],
+    "anchors": ["submissionOptions","serviceTier","getAccount","conversationId","threadId","steer"],
     "contract": "rspack-submission",
     "scope": "main",
     "fingerprint": "0c11b76a396f65fc5d376d6680656697618de20840fd4cf57e8b40d45fbb9950",
@@ -296,7 +296,7 @@
   {
     "kind": "request",
     "module": "iyUU",
-    "anchors": ["submissionOptions","serviceTier","getAccount","getConversation","readPermissionRefreshEnabled"],
+    "anchors": ["submissionOptions","serviceTier","getAccount","conversationId","threadId","steer"],
     "contract": "rspack-submission",
     "scope": "webview",
     "fingerprint": "0bb20ab47fefacdae5a2b93fdd7aa305567031b398117ad3ce81f6d29c534d29",

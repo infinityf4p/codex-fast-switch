@@ -4,6 +4,8 @@ const signatures = require('./updater-interfaces.json');
 const fragment = text => shape(parse(text).body[0].expression).fingerprint;
 const idleCallback = fragment('()=>this.onIdleWindowsInstallRegistered?.()');
 const macAbort = fragment('this.options.macIdleUpdateRecords?.finish("aborted")');
+const callbacks = new Set(['onBeforeInstall', 'onInstallUpdatesAborted', 'onInstallReadinessChanged',
+  'onDownloadProgressChanged', 'onInstallProgressChanged', 'onUpdateLifecycleStateChanged']);
 
 const member = (node, key) => node?.type === 'MemberExpression' && !node.computed && node.property.name === key;
 const own = (node, key) => member(node, key) && node.object.type === 'ThisExpression';
@@ -13,12 +15,31 @@ function some(root, type, predicate) {
   return found;
 }
 
+// Rspack can reassign short export names when the dependency graph changes.
+// Only canonicalize the three import positions in the reviewed initializer.
+// Their arguments, receivers, store method and all other members stay pinned.
+function normalizeWindowsImports(method) {
+  const alias = (access, key) => {
+    if (access?.type === 'MemberExpression' && !access.computed && access.object.type === 'Identifier' &&
+        access.property.type === 'Identifier' && /^[a-zA-Z_$][\w$]{0,2}$/.test(access.property.name)) {
+      access.property.name = key;
+    }
+  };
+  const load = method.value.body.body[0]?.declarations?.[0]?.init;
+  if (load?.type === 'CallExpression') alias(load.callee.expressions?.[1], 'w');
+  walk.simple(method, { CallExpression(node) {
+    if (node.arguments[0]?.value === 'codexWindowsPackageIdentity') alias(node.callee.expressions?.[1], 'C');
+    if (member(node.callee, 'getWindowsStoreConfig')) alias(node.callee.object, 'x');
+  } });
+}
+
 // Compare copies of the methods. Keep all policy checks, callback bodies,
 // updater bindings, argument forwarding and failure paths in the fingerprint.
 function signature(definition) {
   const method = structuredClone(definition);
   const name = method.key.name;
   if (name === 'initializeWindowsUpdater') {
+    normalizeWindowsImports(method);
     const constructors = [];
     walk.simple(method, { NewExpression(node) {
       if (node.arguments[0]?.type === 'ObjectExpression' &&
@@ -30,8 +51,14 @@ function signature(definition) {
         new Set(fields.map(p => p.key.name)).size !== fields.length) return null;
     const idle = fields.find(p => p.key.name === 'onIdleInstallRegistered');
     if (idle && shape(idle.value).fingerprint !== idleCallback) return null;
+    // These callbacks only use their own parameters and this. Keep each full
+    // body, but do not tie a local parameter name to an outer variable name.
+    for (const field of fields) {
+      if (callbacks.has(field.key.name)) field.value = { callbackFingerprint: shape(field.value).fingerprint };
+    }
     options.properties = fields.filter(p => p !== idle)
       .sort((a, b) => a.key.name < b.key.name ? -1 : a.key.name > b.key.name ? 1 : 0);
+    return shape(method).fingerprint;
   }
   if (name === 'installUpdatesIfAvailable') {
     const failure = method.value.body.body.at(-1)?.argument?.expressions;

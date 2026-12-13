@@ -2,6 +2,8 @@
 
 ## 2026-12-13 — Windows update compatibility
 
+On Windows x64, the signed Store installation **26.1209.5187.0 (40556)** passed the local compatibility check. Replanning against the running copy's existing identity produced the same 37 edited archive entries and the same local speed catalog byte for byte. A separate in-memory run hid the known module IDs, renamed an unrelated preference read, added environment metadata to both launchers and renamed a readiness callback parameter. The 450 speed checks passed and the edits matched after accounting for the simulated input changes. The test left the official package and running copy unchanged. It did not deploy a new Store release or restart the desktop app.
+
 The x64 archives below came from the official MSIX release host. A second pass hid the Rspack module IDs and full request and saved-speed function fingerprints. It also hid full native model-query fingerprints on 29803 and later. Both passes produced identical edited bytes and check results. The counts include updater and code-cache edits.
 
 | Windows build | MSIX | Archive edits | Speed checks |

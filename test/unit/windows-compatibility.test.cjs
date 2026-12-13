@@ -125,6 +125,24 @@ test('modern updater tolerates reordered options, independent idle hooks and dif
   ]) assert.throws(() => adapt(changed, {}, new Set()), { code: 'UNSUPPORTED_UPDATER' });
 });
 
+test('Windows update checks survive changed Rspack exports and independently minified callbacks', () => {
+  const renamed = split.replace('k.w', 'k.M2').replace('b.C', 'b.v').replace('m.x.', 'm.$q.')
+    .replace('async e=>{await this.prepareWindowsUpdate?.(e)}', 'async close=>{await this.prepareWindowsUpdate?.(close)}')
+    .replace('e=>this.setUpdateReady(e)', 'ready=>this.setUpdateReady(ready)')
+    .replace('e=>this.setInstallProgressPercent(e)', 'value=>this.setInstallProgressPercent(value)');
+  assert.match(adapt(renamed, {}, new Set()).toString(), /this\.updater=/);
+  for (const changed of [
+    renamed.replace('k.M2', 'k[loader()]'),
+    renamed.replace('b.v', 'b.readOtherKey'),
+    renamed.replace('codexWindowsPackageIdentity', 'otherPackageIdentity'),
+    renamed.replace('getWindowsStoreConfig', 'getOtherConfig'),
+    renamed.replace('this.setUpdateReady(ready)', 'this.setUpdateReady(e)'),
+    renamed.replace('this.prepareWindowsUpdate?.(close)', 'this.prepareWindowsUpdate?.(e)'),
+    renamed.replace('this.setInstallProgressPercent(value)', 'this.setInstallProgressPercent(value || 0)'),
+    renamed.replace('this.latestInAppUpdatesEnabled', 'this.otherPolicy'),
+  ]) assert.throws(() => adapt(changed, {}, new Set()), { code: 'UNSUPPORTED_UPDATER' });
+});
+
 test('modern native readiness requires the ready lifecycle and forwards operation arguments and failure', async () => {
   const Manager = vm.runInNewContext(modern + ';Manager', { process: { platform: 'win32' } });
   const manager = new Manager();

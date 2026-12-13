@@ -45,14 +45,24 @@ function recognize(fn, recipe, { shape, nodePath }) {
     [{ fingerprint: original, patchedFingerprint: patched }, ...(recipe.selectorVariants || [])];
   for (const declaration of declarations) {
     const all = declaration.init?.type === 'AwaitExpression' ? declaration.init.argument : null;
-    if (declaration.id.type !== 'ArrayPattern' || declaration.id.elements[0]?.type !== 'Identifier' ||
+    if (declaration.id.type !== 'ArrayPattern' ||
         all?.type !== 'CallExpression' || !member(all.callee, 'all') || !same(all.callee.object, 'Promise') ||
         all.arguments.length !== 1 || all.arguments[0].type !== 'ArrayExpression') continue;
-    const call = all.arguments[0].elements[0];
-    const selectorFingerprint = call?.callee?.type === 'ArrowFunctionExpression' ? shape(call.callee).fingerprint : null;
-    const selectorVariant = selectorVariants.find(variant => variant.fingerprint === selectorFingerprint);
-    if (call?.type !== 'CallExpression' || call.arguments.length || call.callee.type !== 'ArrowFunctionExpression' || !selectorVariant) continue;
-    const selector = call.callee, statements = selector.body.body;
+    // New independent async work may precede the tier lookup. Pair each call
+    // with the destructured result in that exact slot. A spread breaks this mapping.
+    const items = all.arguments[0].elements, candidates = [];
+    for (let i = 0; i < (rspack ? items.length : 1); i++) {
+      const call = items[i];
+      if (call?.type !== 'CallExpression' || call.arguments.length || call.callee.type !== 'ArrowFunctionExpression') continue;
+      const fingerprint = shape(call.callee).fingerprint;
+      const variant = selectorVariants.find(v => v.fingerprint === fingerprint);
+      if (variant) candidates.push({ index: i, selector: call.callee, selectorVariant: variant });
+    }
+    if (candidates.length > 1) throw new Error('Cannot uniquely recognize the request service-tier selector.');
+    if (!candidates.length) continue;
+    const { index, selector, selectorVariant } = candidates[0];
+    if (declaration.id.elements[index]?.type !== 'Identifier' || items.slice(0, index).some(n => n?.type === 'SpreadElement')) continue;
+    const statements = selector.body.body;
     const options = statements[0].test[rspack ? 'right' : 'left'].name;
     const saved = statements[0].consequent.argument;
     const account = statements[2].declarations[0].init.argument;
@@ -73,7 +83,7 @@ function recognize(fn, recipe, { shape, nodePath }) {
     const resume = property(submission, 'resume'), start = property(submission, 'start'), steer = property(submission, 'steer');
     if (resume?.type !== 'Identifier' || start?.type !== 'Identifier') continue;
     const resumeInput = binding(resume.name), request = property(binding(start.name), 'request');
-    const tier = declaration.id.elements[0].name;
+    const tier = declaration.id.elements[index].name;
     if (![resumeInput, request, steer].every(object => same(property(object, 'serviceTier'), tier)) ||
         !same(property(resumeInput, 'conversationId'), prepare.params[0].name) ||
         !same(property(request, 'threadId'), prepare.params[0].name)) continue;

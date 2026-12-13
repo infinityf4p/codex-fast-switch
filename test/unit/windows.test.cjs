@@ -414,6 +414,21 @@ test('Windows retains the previous working generation until the next copy is run
   store.saveJson(update, { status: 'reopening', fromId: old.id });
   assert.equal(prune(active), 'pending');
   fs.unlinkSync(update);
+  const token = require('node:crypto').randomUUID();
+  const ticket = require('../../src/platforms/windows/update-handoff.cjs').ticketPath(f.state, token);
+  const now = Date.now();
+  const tryCleanup = () => cleanup.prune(f.state, active, {
+    processes: () => [{ path: platform.binaryPath(active.app) }], now: () => now,
+  });
+  const stale = { id: old.id, token, status: 'install', createdAt: now - 300001 };
+  for (const invalid of [{ createdAt: null }, { createdAt: 0 }, { token: 'other' }, { id: 'invalid' },
+    { status: 'unknown' }, { createdAt: now - 300000 }, { createdAt: now + 1 }]) {
+    store.saveJson(ticket, { ...stale, ...invalid });
+    assert.equal(tryCleanup(), 'pending');
+  }
+  fs.writeFileSync(ticket, '{');
+  assert.equal(tryCleanup(), 'pending');
+  store.saveJson(ticket, stale);
   const oldRoot = path.dirname(old.app);
   const extra = path.join(oldRoot, 'personal.txt');
   fs.writeFileSync(extra, 'not owned');
@@ -431,7 +446,8 @@ test('Windows retains the previous working generation until the next copy is run
   prune(active);
   assert.ok(fs.existsSync(old.app));
   store.saveJson(marker, original);
-  prune(active);
+  tryCleanup();
+  assert.ok(fs.existsSync(ticket));
   assert.equal(fs.existsSync(oldRoot), false);
   assert.ok(platform.same(previous.app, previous.patched));
   assert.ok(platform.same(active.app, active.patched));

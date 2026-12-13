@@ -82,6 +82,52 @@ test('a shipped standalone app-server host must receive the speed adapter', asyn
     /Cannot recognize Rspack api-ultrafast-backend in standalone entry/);
 });
 
+const launchPlan = `function launch(options, extra = []) {
+  if (options.spawnInsideWsl) return null;
+  let relocate = null == options.startupCommand;
+  let cli = resolve({ ...options, allowRelocation: relocate });
+  if (!cli) return null;
+  let sandbox = "override" !== cli.source && options.hostConfig.kind === "local";
+  let env = prepareEnvironment(options.hostConfig.codex_cli_command);
+  if (options.optional) { let extra; extra = "inner"; env.channel = extra; }
+  return {executablePath: cli.executablePath,
+    args: [...cli.args, ...options.startupCommand?.args ?? [], ...extra.flatMap(v => ["-c", v]),
+      ...sandbox ? ["-c", "features.windows_sandbox_service=true"] : []],
+    env: (0, helpers.I)(env), cwd: "local" === options.hostConfig.kind ? cli.cwd : void 0};
+}`;
+const backends = require('../../src/core/rspack-recipes.json').filter(r => r.kind === 'api-ultrafast-backend');
+const backendEntry = (body, rule) => ({ scope: 'main', entry: rule.entry ?? '.vite/build/startup.js',
+  source: rule.entry ? body : `exports.modules={876543(m){${body};m.exports=launch;}};` });
+
+test('the two backend launchers accept independent environment changes and wrap only the reviewed result', async () => {
+  for (const rule of backends) {
+    const body = launchPlan.replace('return {executablePath:', 'env.newSetting = readSetting(); return {executablePath:');
+    const entry = backendEntry(body, rule);
+    const result = await plan([entry], [rule]);
+    const expected = require('../../src/core/backend-speed.cjs').inject(body, parse(body).body[0]);
+    assert.equal(result.targets[0].patched.toString(), entry.source.replace(body, expected));
+  }
+});
+
+test('launch compatibility requires matching options, override checks, executable and unmodified arguments', async () => {
+  for (const body of [
+    launchPlan.replace('...options,', '...other,'),
+    launchPlan.replace('allowRelocation: relocate', 'allowRelocation: true'),
+    launchPlan.replace('null == options.startupCommand', 'null != options.startupCommand'),
+    launchPlan.replace('cli.source', 'other.source'),
+    launchPlan.replace('...cli.args', '...other.args'),
+    launchPlan.replace('...extra.flatMap', '...other.flatMap'),
+    launchPlan.replace('options.startupCommand?.args', 'other.startupCommand?.args'),
+    launchPlan.replace('env: (0, helpers.I)(env)', 'env: process.env'),
+    launchPlan.replace('return {executablePath:', 'cli.source = "bundled"; return {executablePath:'),
+    launchPlan.replace('return {executablePath:', 'extra = []; return {executablePath:'),
+  ]) {
+    for (const rule of backends) {
+      await assert.rejects(plan([backendEntry(body, rule)], [rule]), /Cannot recognize Rspack api-ultrafast-backend/);
+    }
+  }
+});
+
 test('module discovery validates every relocated copy irrespective of order and rejects ambiguity', async () => {
   const rule = { ...recipe, anchors: ['stripGptPrefix', 'replace'] };
   const moved = name => ({ ...chunk(name), source: chunk(name).source.replace('Label(', 'Relocated(') });
@@ -128,6 +174,26 @@ test('Rspack recognizes both saved lookup shapes despite new IDs, statement offs
     assert.equal(result.targets[0].patched.toString().replace(
       "(identity?.type === 'chatgpt' || identity?.type === 'amazonBedrock'||identity?.type===\"apiKey\")",
       "identity?.type === 'chatgpt' || identity?.type === 'amazonBedrock'"), entry.source);
+  }
+});
+
+test('independent permission work may move ahead of the speed lookup in either process', async () => {
+  const changed = submission.replace('conversation?.latestModel || null', 'threadId')
+    .replace('let conversation = client.getConversation(threadId);', '')
+    .replace('tier, permissions', 'permissions, tier')
+    .replace('Promise.all([', 'Promise.all([settings.readNewSettings(), ')
+    .replace('(), settings.readPermissionRefreshEnabled()', '()');
+  for (const rule of require('../../src/core/rspack-recipes.json').filter(r => r.kind === 'request')) {
+    const host = body => ({ ...movedHost(body), scope: rule.scope });
+    const out = await plan([host(changed)], [rule]);
+    assert.equal(out.checks.length, 23);
+    assert.match(out.targets[0].patched.toString(), /settings\.readNewSettings\(\)/);
+    for (const invalid of [
+      changed.replace('permissions, tier', 'tier, permissions'),
+      changed.replace('settings.readNewSettings()', '...settings.readNewSettings()'),
+      changed.replace('settings.readNewSettings()', '...[]'),
+      changed.replace('getAccount', 'getOtherAccount'),
+    ]) await assert.rejects(plan([host(invalid)], [rule]), /Cannot recognize|Missing Rspack/);
   }
 });
 

@@ -54,7 +54,11 @@ curl -fsSL https://infinityf4p.github.io/codex-fast-switch/install.sh | /bin/sh
 
 也可以直接下载并双击 [install.cmd](https://infinityf4p.github.io/codex-fast-switch/install.cmd)，无需手动解压或安装 npm 依赖。
 
-已有安装运行一次最新脚本即可升级后台。之后照常在 **Codex Fast** 里点更新。若 Microsoft Store 已在后台更新原版，正常退出 Fast 后会自动同步，直接重开也会检查。仅时间戳变化时不重打补丁。新版启动且上一版通过校验后，后台保留上一份副本用于回滚，跳过使用中或无法确认归属的副本。
+**更新 Codex** 时，直接在 **Codex Fast** 里点更新。若 Microsoft Store 已在后台更新原版，正常退出 Fast 后会自动同步，直接重开也会检查。兼容的新版本会自动应用已有规则，无需每次运行安装脚本。仅时间戳变化时不重打补丁。
+
+**更新 Fast Switch 工具** 时，运行一次最新的 `install.cmd`。后台不会自行下载新版工具。若新版 Codex 改动了速度逻辑或更新接口，兼容性检查会保留当前副本，等工具适配后再运行脚本。
+
+Windows 会保护[商店应用的安装文件](https://learn.microsoft.com/zh-cn/windows/msix/desktop/desktop-to-uwp-behind-the-scenes)。Fast Switch 保留官方安装，只在本地副本中修改程序和资源。新版启动且上一版通过校验后，后台保留上一份副本用于回滚，跳过使用中或无法确认归属的副本。
 
 Windows 的补丁副本位于 `%LOCALAPPDATA%\Codex Fast Switch\versions\<id>\app`。安装后使用固定的 **Codex Fast** 开始菜单入口或 ZIP 包中的 `Open Codex Fast.cmd`；启动器读取当前版本记录，启动前检查是否需要同步本机官方新版。
 

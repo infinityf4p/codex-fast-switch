@@ -1,6 +1,13 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+const ticketLifetimeMs = 5 * 60 * 1000;
+
+// A ticket can no longer authorize an installation once read() rejects it.
+// Cleanup runs under the same lock as install, including the whole Quit handoff.
+function expired(ticket, now = Date.now()) {
+  return Number.isSafeInteger(ticket?.createdAt) && ticket.createdAt > 0 && now - ticket.createdAt > ticketLifetimeMs;
+}
 
 function ticketPath(state, token) {
   if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(token)) throw new Error('Invalid update handoff.');
@@ -12,7 +19,7 @@ function read(state, id, token) {
   if (fs.lstatSync(file).isSymbolicLink()) throw new Error('The update handoff must be a regular file.');
   const ticket = JSON.parse(fs.readFileSync(file, 'utf8'));
   if (ticket.id !== id || ticket.token !== token || !Number.isSafeInteger(ticket.parentPid) ||
-      !Number.isFinite(ticket.createdAt) || Date.now() - ticket.createdAt > 300000 ||
+      !Number.isSafeInteger(ticket.createdAt) || ticket.createdAt <= 0 || expired(ticket) ||
       !ticket.environment || typeof ticket.environment !== 'object' || Array.isArray(ticket.environment) ||
       Object.entries(ticket.environment).some(([key, value]) => !key || key.includes('=') || typeof value !== 'string')) {
     throw new Error('Invalid or expired update handoff.');
@@ -69,4 +76,4 @@ async function install(state, id, token, { installCopy, environment = process.en
   }
 }
 
-module.exports = { ticketPath, read, start, install };
+module.exports = { ticketPath, read, start, install, expired };
