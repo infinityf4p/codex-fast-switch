@@ -8,6 +8,7 @@ const { createRequire } = require('node:module');
 const { finished } = require('node:stream/promises');
 const asar = require('@electron/asar');
 const adaptive = require('../../src/core/adaptive.cjs');
+const backups = require('../../src/platforms/macos/backups.cjs');
 const { restart } = require('../../src/platforms/macos/restart.cjs');
 const { snippets, recipes } = require('../support/fixtures.cjs');
 
@@ -43,6 +44,7 @@ async function fixture(t) {
     },
   };
   const mocks = {
+    './backups.cjs': { ...backups, pruneAppBackups: (state, active) => backups.pruneAppBackups(state, active, '') },
     './storage.cjs': {
       copyBridge: () => f.storageEnabled ? { revision: 1, certificateSha256: 'test-certificate' } : null,
       matchesMarker: (state, app, current) => Boolean(current.storageHelper) === Boolean(f.storageEnabled),
@@ -149,6 +151,20 @@ test('ASAR integrity is repaired before the candidate is signed', async t => {
   f.tx.restore(f.app, f.state);
 });
 
+test('new backups use a non-app suffix and the previous Original.app format still restores', async t => {
+  const f = await fixture(t);
+  await f.run();
+  const record = f.tx.checkedRecord(f.state, f.app);
+  assert.equal(path.basename(record.backup), 'Original.app.noindex');
+  const legacy = path.join(record.directory, 'Original.app');
+  fs.renameSync(record.backup, legacy);
+  f.tx.saveJson(f.tx.recordPath(f.state), { ...record, backup: legacy });
+  f.running = false;
+  assert.equal(f.tx.restore(f.app, f.state).status, 'restored');
+  assert.match(f.tx.checkedRecord(f.state, f.app).retired, /\.app\.noindex$/);
+  assert.deepEqual(f.tx.fingerprint(f.app), f.original);
+});
+
 test('signing failure discards the candidate without quitting or changing the app', async t => {
   const f = await fixture(t);
   f.signFailure = true;
@@ -207,6 +223,7 @@ test('enabling the helper replaces a current patch and preserves its official ba
   assert.equal(current.revision, previous.revision);
   assert.notEqual(current.id, previous.id);
   assert.equal(current.storageHelper.revision, 1);
+  assert.deepEqual(fs.readdirSync(path.join(f.state, 'automatic-backups')), [current.id]);
   f.running = false;
   f.tx.restore(f.app, f.state);
   assert.deepEqual(f.tx.fingerprint(f.app), f.original);

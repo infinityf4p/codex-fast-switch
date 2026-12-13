@@ -40,6 +40,8 @@ curl -fsSL https://infinityf4p.github.io/codex-fast-switch/install.sh | /bin/sh
 
 Keep opening the usual app icon. On the first switch to local signing, choose **Always Allow** if macOS asks for `Codex Storage Key` access. Later patches reuse the same local certificate. [Signing details](docs/local-signing.md)
 
+After a successful patch, Fast Switch keeps the latest app backup for rollback. A successful worker update also keeps just the previous worker. New backups use the `.noindex` suffix to keep duplicate apps out of Spotlight. Cleanup skips running copies and pending recovery records.
+
 ### Windows
 
 Run in PowerShell:

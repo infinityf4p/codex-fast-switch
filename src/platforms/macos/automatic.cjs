@@ -4,6 +4,7 @@ const os = require('node:os');
 const crypto = require('node:crypto');
 const { execFileSync } = require('node:child_process');
 const transaction = require('./transaction.cjs');
+const backups = require('./backups.cjs');
 const { restart: performRestart } = require('./restart.cjs');
 const signing = require('./signing.cjs');
 const storage = require('./storage.cjs');
@@ -174,9 +175,15 @@ async function enable(state = DEFAULT_STATE, app = discoverApp(), { model } = {}
   if (!current) transaction.verify(app, true);
   fs.mkdirSync(state, { recursive: true, mode: 0o700 });
   return withLock(state, () => {
+    const record = transaction.checkedRecord(state, app);
     signing.ensureIdentity(state, { expectedCertificateSha256: current?.signingCertificateSha256 ||
-      transaction.checkedRecord(state, app)?.signingCertificateSha256 });
-    return installAgent(state, app, model);
+      record?.signingCertificateSha256 });
+    const result = installAgent(state, app, model);
+    // Setup may skip the entire install transaction on an already patched app.
+    if (record?.phase === 'installed' && current?.id === record.id && transaction.same(record.backup, record.original)) {
+      backups.pruneAppBackups(state, record);
+    }
+    return result;
   });
 }
 function installAgent(state, app, model) {
@@ -194,7 +201,8 @@ function installAgent(state, app, model) {
     fs.chmodSync(path.join(staged, 'runtime/node'), 0o755);
     assertRuntime(path.join(staged, 'runtime/node'));
     execFileSync(path.join(staged, 'runtime/node'), ['--check', path.join(staged, 'src/platforms/macos/automatic.cjs')]);
-    if (fs.existsSync(agent)) fs.renameSync(agent, path.join(state, `previous-agent-${Date.now()}`));
+    const previousAgent = fs.existsSync(agent) ? `previous-agent-${Date.now()}` : null;
+    if (previousAgent) fs.renameSync(agent, path.join(state, previousAgent));
     fs.renameSync(staged, agent);
     const dir = path.join(os.homedir(), 'Library/LaunchAgents');
     fs.mkdirSync(dir, { recursive: true });
@@ -208,6 +216,7 @@ function installAgent(state, app, model) {
       needsApply: marker(app)?.revision !== transaction.PATCH_REVISION || !storage.matchesMarker(state, app, marker(app)),
       ...(previousStatus.successStamp ? { successStamp: previousStatus.successStamp } : {}) });
     execFileSync('/bin/launchctl', ['bootstrap', `gui/${process.getuid()}`, plist]);
+    if (previousAgent) backups.pruneAgentBackups(state, previousAgent);
     return { status: 'enabled', app, appliesOnExit: true,
       nextStep: 'Run launchers/macos/Apply and Restart.command to apply now and reopen the app automatically.' };
   } catch (error) {

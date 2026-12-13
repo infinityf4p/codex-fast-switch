@@ -10,6 +10,7 @@ const { planArchive } = require('../../core/adaptive.cjs');
 const signing = require('./signing.cjs');
 const updateHook = require('./update-hook.cjs');
 const storage = require('./storage.cjs');
+const backups = require('./backups.cjs');
 const electronIntegrity = require('./electron-integrity.cjs');
 const { saveJson, readJson, withLock } = require('../../core/state.cjs');
 
@@ -67,7 +68,7 @@ function checkedRecord(state, app) {
   const record = readJson(file);
   const directory = path.join(state, 'automatic-backups', record.id);
   if (!/^[0-9]+-[a-f0-9-]+$/.test(record.id) || record.app !== app || record.directory !== directory ||
-      record.backup !== path.join(directory, 'Original.app') ||
+      !backups.originalPath(directory, record.backup) ||
       path.dirname(record.stageDir) !== path.dirname(app) || !path.basename(record.stageDir).startsWith('.codex-fast-auto-') ||
       record.stage !== path.join(record.stageDir, 'Candidate.app')) throw new Error('Invalid recovery record.');
   return record;
@@ -161,7 +162,7 @@ function rollback(state, record, phase = 'rolled-back') {
     swap(record.app, original);
     throw new Error('Restoration integrity check failed.');
   }
-  const retired = path.join(record.directory, `Removed patched ${Date.now()}.app`);
+  const retired = path.join(record.directory, `Removed patched ${Date.now()}.app.noindex`);
   fs.renameSync(original, retired);
   record.phase = phase;
   record.restoredAt = new Date().toISOString();
@@ -208,6 +209,7 @@ async function install(app = discoverApp(), state = DEFAULT_STATE, { check, onPh
         return install(app, state, { check, onPhase, model, beforeActivate });
       }
       verify(app);
+      if (same(record.backup, record.original)) backups.pruneAppBackups(state, record);
       return { status: 'already-installed', ...version(app) };
     }
     throw new Error('An existing patch or unrecognized edit is present. Restore it before enabling automatic patches.');
@@ -225,7 +227,7 @@ async function install(app = discoverApp(), state = DEFAULT_STATE, { check, onPh
   fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
   const stageDir = fs.mkdtempSync(path.join(path.dirname(app), '.codex-fast-auto-'));
   const destination = path.join(stageDir, 'Candidate.app');
-  const record = { id, directory, app, backup: path.join(directory, 'Original.app'), stageDir,
+  const record = { id, directory, app, backup: path.join(directory, backups.originalName), stageDir,
     stage: destination, original, ...appVersion, phase: 'staging' };
   let exchanged = false;
   try {
@@ -263,6 +265,7 @@ async function install(app = discoverApp(), state = DEFAULT_STATE, { check, onPh
     record.phase = 'installed';
     record.installedAt = new Date().toISOString();
     recordSave(state, record);
+    backups.pruneAppBackups(state, record);
     return { status: 'installed', ...appVersion, backup: record.backup, checks: plan.checks.length, health: record.health };
   } catch (error) {
     if (exchanged) {
