@@ -56,6 +56,7 @@ async function main(args = process.argv.slice(2)) {
     if (tx.marker(app)) return { app, ...tx.version(app), status: 'patched', marker: tx.marker(app) };
     const plan = await tx.planApp(app);
     return { app, ...tx.version(app), status: 'recognized', gateCases: plan.checks.length,
+      ...(plan.compatibility ? { compatibility: plan.compatibility } : {}),
       targets: plan.targets.map(item => ({ entry: item.entry, kinds: item.kinds })) };
   }
   return tx.withLock(state, () => tx.install(app, state, { model: values.model, onPhase: progress }));

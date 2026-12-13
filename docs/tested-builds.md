@@ -1,5 +1,21 @@
 # Tested builds
 
+## 2026-12-13 — macOS compatibility across updates
+
+Five signed builds were checked twice. The second pass hid all known Rspack module IDs and the full request and saved-speed function fingerprints. For the three newer builds it also hid the full native model-query fingerprints. Both passes produced identical edits and check results on each build.
+
+| Build | Planned files | Speed checks |
+| --- | ---: | ---: |
+| 25471 | 26 | 402 |
+| 29030 | 31 | 498 |
+| 29803 | 28 | 675 |
+| 30866 | 33 | 642 |
+| 39845 | 35 | 450 |
+
+Build 29803 contained another copy of the request and saved-speed code inside the standalone host. Checking both copies adds 33 cases. Separate tests changed request metadata, settings writes and model cache preferences. Changes to account checks, Copilot handling, policy reads and model query inputs were rejected.
+
+An isolated 39845 worker run simulated the old process quitting and reopening. It installed and signed a real copy with the same 37 changed archive entries as the previously reviewed patch, including the updater and cache edits. Touching `Info.plist` refreshed the recorded timestamps without another activation. This test did not run a live Sparkle download or measure provider performance.
+
 ## 2026-12-13 — Windows 38863 compatibility
 
 Windows package **26.1209.2770.0** supplies app **26.1209.22210 (38863)**. Revision **17** handles the split main and renderer archives, including both embedded ASAR hashes and the cached bytecode for edited main-process modules. An isolated copy passed **450 gate checks** and staged **37 archive edits**. Its native model query matched the official copy byte for byte.

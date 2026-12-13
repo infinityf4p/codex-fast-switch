@@ -82,6 +82,69 @@ test('a shipped standalone app-server host must receive the speed adapter', asyn
     /Cannot recognize Rspack api-ultrafast-backend in standalone entry/);
 });
 
+test('module discovery validates every relocated copy irrespective of order and rejects ambiguity', async () => {
+  const rule = { ...recipe, anchors: ['stripGptPrefix', 'replace'] };
+  const moved = name => ({ ...chunk(name), source: chunk(name).source.replace('Label(', 'Relocated(') });
+  const good = moved('good');
+  assert.equal((await plan([good, moved('second')], [rule])).targets.length, 2);
+  const damaged = moved('damaged');
+  damaged.source = damaged.source.replace('replace(', 'slice(');
+  for (const entries of [[damaged, good], [good, damaged]]) {
+    await assert.rejects(plan(entries, [rule]), /Cannot recognize.*Relocated/);
+  }
+  const ambiguous = { ...good, source: good.source.replace('Other(){return 42;}', `Other(m){m.format=${source};}`) };
+  await assert.rejects(plan([ambiguous], [rule]), /Ambiguous Rspack/);
+});
+
+test('changed appearance falls back across all chunks without skipping required edits', async () => {
+  const visual = { ...recipe, module: 'Style', appearance: 'model-name' };
+  const first = chunk('first'), second = chunk('second');
+  first.source = first.source.replace('Other(){return 42;}', `Style(m){m.style=${source};}`);
+  second.source = second.source.replace('Other()', 'Style()');
+  const result = await plan([first, second], [recipe, visual]);
+  assert.deepEqual(result.compatibility.nativeAppearanceFeatures, ['model-name']);
+  assert.equal(result.targets.length, 2);
+  assert.ok(result.targets[0].patched.toString().includes(`m.style=${source}`));
+  assert.ok(result.targets.every(t => t.patched.toString().includes(`exports.format=${patched}`)));
+  await assert.rejects(plan([first, { ...second, source: second.source.replace('replace(', 'slice(') }], [recipe, visual]),
+    /Cannot recognize.*Label/);
+});
+
+const submissionRule = require('../../src/core/rspack-recipes.json').find(r => r.kind === 'request' && r.scope === 'main');
+const submission = require('../support/request-preparer.cjs')
+  .replace('options == null', 'null == options')
+  .replace('options.serviceTier == null', 'null == options.serviceTier')
+  .replace("identity?.type === 'chatgpt'", "identity?.type === 'chatgpt' || identity?.type === 'amazonBedrock'");
+const movedHost = body => ({ scope: 'main', entry: '.vite/build/host-new.js',
+  source: `exports.modules={999991(m){${body};m.exports=prepareSubmission;}};` });
+
+test('Rspack recognizes both saved lookup shapes despite new IDs, statement offsets and metadata', async () => {
+  for (const byConversation of [false, true]) {
+    const body = (byConversation ? submission.replace('conversation?.latestModel || null', 'threadId') : submission)
+      .replace('let options', 'let extra = message.metadata; let options')
+      .replace('rootTurnId: message.rootTurnId', 'extra, rootTurnId: message.rootTurnId');
+    const entry = movedHost(body), result = await plan([entry], [submissionRule]);
+    assert.equal(result.checks.length, 23);
+    assert.equal(result.targets[0].patched.toString().replace(
+      "(identity?.type === 'chatgpt' || identity?.type === 'amazonBedrock'||identity?.type===\"apiKey\")",
+      "identity?.type === 'chatgpt' || identity?.type === 'amazonBedrock'"), entry.source);
+  }
+});
+
+test('Rspack refuses changed selectors, input bindings and inconsistent submission routes', async () => {
+  for (const changed of [
+    submission.replace('amazonBedrock', 'unknown'),
+    submission.replace('critical', 'background'),
+    submission.replace('message.submissionOptions', 'other.submissionOptions'),
+    submission.replace('client.getAccount', 'other.getAccount'),
+    submission.replace('conversation?.latestModel || null', 'otherThread'),
+    submission.replace('let resume', 'tier = null; let resume'),
+    submission.replace('serviceTier: tier, input:', 'serviceTier: other, input:'),
+    submission.replace('steer: {serviceTier: tier', 'steer: {serviceTier: different'),
+    submission.replace('conversationId: threadId', 'conversationId: other'),
+  ]) await assert.rejects(plan([movedHost(changed)], [submissionRule]), /Cannot recognize Rspack request/);
+});
+
 test('a required main module can move into the standalone app-server host registry', async () => {
   const requirement = { ...recipe, scope: 'main', module: '123', compatibleVariants: [{ module: '456' }] };
   const entry = { entry: '.vite/build/app-server-host.js', scope: 'main',

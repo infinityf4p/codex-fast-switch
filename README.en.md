@@ -141,10 +141,13 @@ This normally quits the patched copy, restores original shortcuts changed by thi
 
 ## Supported App Versions
 
-Actual app testing recorded as of **2026-09-15**:
+Official updates replace app files. The worker reapplies compatible patches automatically. When module IDs or unrelated request fields change, it checks the speed selector and its request bindings. Unsupported icon or label changes keep their native appearance. If a core check fails, the worker stops and notifies you. Run the installer again when support is published.
+
+Selected [test results](docs/tested-builds.md) follow.
 
 | Platform | Tested app version | Coverage |
 | --- | --- | --- |
+| macOS Apple Silicon | **26.1209.32027 (39845)** | Automatic application, signing and timestamp reconciliation on an isolated copy. Module relocation checks on stock builds 25471, 29030, 29803, 30866 and 39845 |
 | macOS Apple Silicon | **26.901.41600 (7982)** | Patch v0.2.4: Fast/Standard requests, native model control, local signing, and restoration |
 | macOS Apple Silicon | **26.901.41123 (7942)** | Patch v0.1.0: Fast/Standard requests, monitoring, and restoration |
 | Windows x64 | **26.901.41600 (7982)**, Store package **26.901.5280.0** | Local copy and Fast/Standard requests; separate existing-session switching tests on revision 2 |
@@ -152,7 +155,7 @@ Actual app testing recorded as of **2026-09-15**:
 | Windows x64 | **26.908.40834 (8881)**, Store package **26.908.4834.0** | Revision 4 upgrade from an isolated 8109 Fast copy through the native button, preserving its profile and the new official EXE signature; Fast/Standard requests and compact control passed |
 | Windows x64 | **26.911.61220 (9647)**, Store package **26.911.7940.0** | Isolated native-button updates verified; revision 7 retains GPT-6 Astra labels, with purple Ultra and a filled Fast glyph in the primary text color verified in both themes; Fast/Standard requests passed |
 
-Compatibility is detected from the app's code structure. Windows also checks official signatures, matching runtime versions and any embedded ASAR manifest. Compatible new builds can be patched automatically after exit. Unrecognized builds stop with a notification: Windows preserves the previous usable copy, and macOS keeps or restores that version's official app. The official app is never downgraded. Unlisted versions, Intel Mac, and Windows ARM64 are unverified. Future compatibility is not guaranteed. Run `node cli.cjs doctor` to check whether your installed build is recognized.
+Windows also checks official signatures, matching runtime versions and any embedded ASAR manifest. If compatibility checks fail, Windows preserves the previous usable copy and macOS keeps or restores that version's official app. The official app is never downgraded. Intel Mac and Windows ARM64 are unverified. Run `node cli.cjs doctor` to check whether your installed build is recognized.
 
 System requirements: macOS 13+ with APFS clone support, or Windows 10 2004+ / 11 with the Owl client. The official app's own requirements still apply. Linux installation is unsupported. macOS uses a local signing certificate. Older Windows runtimes need an unsigned patched EXE; reviewed newer Owl runtimes retain the official EXE signature. System permissions or application-control policies may still restrict local copies.
 

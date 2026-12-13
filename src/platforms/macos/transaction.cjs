@@ -266,7 +266,8 @@ async function install(app = discoverApp(), state = DEFAULT_STATE, { check, onPh
     record.installedAt = new Date().toISOString();
     recordSave(state, record);
     backups.pruneAppBackups(state, record);
-    return { status: 'installed', ...appVersion, backup: record.backup, checks: plan.checks.length, health: record.health };
+    return { status: 'installed', ...appVersion, backup: record.backup, checks: plan.checks.length, health: record.health,
+      ...(plan.compatibility ? { compatibility: plan.compatibility } : {}) };
   } catch (error) {
     if (exchanged) {
       try { rollback(state, record); }

@@ -81,72 +81,128 @@ function transform(source, fn, recipe, donor) {
     }
     result = source.slice(fn.start, start) + value + source.slice(end, fn.end);
   }
-  if (shape(readFunction(result)).fingerprint !== recipe.patchedFingerprint) throw new Error(`Unexpected Rspack ${recipe.kind} transform.`);
+  const output = readFunction(result);
+  const verified = recipe.fingerprintPath ? at(output, recipe.fingerprintPath) : output;
+  if (shape(verified).fingerprint !== recipe.patchedFingerprint) throw new Error(`Unexpected Rspack ${recipe.kind} transform.`);
   return result;
 }
 
-function matchFunction(root, candidates, kind, location) {
-  const { shape } = require('./adaptive.cjs');
-  const found = [];
+function matchFunction(root, candidates, location, source) {
+  const adaptive = require('./adaptive.cjs');
+  const rule = candidates[0], found = [];
   walk.full(root, fn => {
     if (!functionTypes.has(fn.type) || fn.end - fn.start > 16000) return;
-    const fingerprint = shape(fn).fingerprint;
-    const recipe = candidates.find(v => fingerprint === v.fingerprint);
+    // Avoid normalizing thousands of unrelated closures in merged host chunks.
+    if ((rule.contract || rule.kind === 'api-ultrafast-backend') && fn.body.type !== 'BlockStatement') return;
+    if (rule.contract) {
+      const text = source.slice(fn.start, fn.end);
+      if (!rule.anchors.every(token => text.includes(token))) return;
+    }
+    if (rule.kind === 'api-ultrafast-backend' &&
+        fn.body.body.at(-1)?.argument?.type !== 'ObjectExpression') return;
+    const fingerprint = adaptive.shape(fn).fingerprint;
+    let recipe = candidates.find(v => fingerprint === v.fingerprint);
+    if (!recipe && rule.contract) {
+      if (rule.contract === 'rspack-submission') recipe = require('./request-gate.cjs').recognize(fn, rule, adaptive);
+      if (rule.contract === 'rspack-saved') recipe = require('./request-gate.cjs').recognizeSaved(fn, rule, adaptive);
+      if (rule.contract === 'native-model-list' && require('./configured-model.cjs').nativeQuery(fn, adaptive)) {
+        recipe = { ...rule, fingerprint, native: true };
+      }
+    }
     if (recipe) found.push({ fn, recipe });
   });
-  if (found.length !== 1) throw new Error(`Cannot recognize Rspack ${kind} in ${location}.`);
+  if (found.length !== 1) throw new Error(`Cannot recognize Rspack ${rule.kind} in ${location}.`);
   return found[0];
 }
 
-function collect(entries, recipes = defaultRecipes) {
+function collect(entries, recipes = defaultRecipes, skipped = new Map()) {
   const { parse } = require('./adaptive.cjs');
-  const matches = [];
-  const standalone = new Map();
+  const matches = [], relocated = [];
   const entryPath = entry => entry.entry.replaceAll('\\', '/');
-  const applies = (recipe, entry) => recipe.scope === entry.scope && (!recipe.entry || recipe.entry === entryPath(entry));
-  // Older builds launch from a module. Newer ones can also bundle an independent utility entry.
+  // A separate launch rule owns the entire standalone utility. Do not also
+  // rewrite its launch function through the ordinary main-module rule.
+  const standalone = recipes.filter(r => r.entry);
+  const applies = (recipe, entry) => recipe.scope === entry.scope &&
+    (recipe.entry ? recipe.entry === entryPath(entry) : !standalone.some(other =>
+      other.kind === recipe.kind && other.scope === entry.scope && other.entry === entryPath(entry)));
   const required = recipes.filter(recipe => !recipe.entry || entries.some(entry => applies(recipe, entry)));
-  const variants = recipe => [recipe, ...(recipe.compatibleVariants || []).map(variant => ({ ...recipe, ...variant }))];
-  for (const entry of entries) {
-    const scoped = required.filter(recipe => applies(recipe, entry) &&
-      (recipe.entry || variants(recipe).some(v => entry.source.includes(v.module))));
-    if (!scoped.length) continue;
-    const ast = parse(entry.source);
-    const table = moduleTable(ast);
-    if (scoped.some(recipe => recipe.entry)) standalone.set(entry, ast);
-    for (const recipe of scoped) {
-      const known = variants(recipe);
-      const roots = recipe.entry ? [[ast, known, 'standalone entry']] : [...new Set(known.map(v => v.module))]
-        .filter(id => table.has(id)).map(id => [table.get(id), known.filter(v => v.module === id), `module ${id}`]);
-      for (const [root, candidates, label] of roots) {
-        const match = matchFunction(root, candidates, recipe.kind, `${label} (${entry.entry})`);
-        matches.push({ ...entry, ...match, requirement: recipe });
+  const variants = new Map(required.map(r => [r, [r, ...(r.compatibleVariants || []).map(v => ({ ...r, ...v }))]]));
+  const ids = new Map(required.map(r => [r, new Set(variants.get(r).map(v => v.module))]));
+
+  const anchored = (r, text) => r.anchors?.every(token => text.includes(token));
+  function accept(entry, recipe, root, candidates, label) {
+    try {
+      if (recipe.anchors && matches.some(m => m.entry === entry.entry && m.requirement === recipe)) {
+        throw new Error(`Ambiguous Rspack ${recipe.kind} modules in ${entry.entry}.`);
       }
+      const match = matchFunction(root, candidates, `${label} (${entry.entry})`, entry.source);
+      matches.push({ ...entry, ...match, requirement: recipe });
+    } catch (error) {
+      if (!recipe.appearance) throw error;
+      skipped.set(recipe.appearance, error.message);
+    }
+  }
+  // Module IDs are local to a build. Text only locates candidates; every
+  // copy must still match a unique reviewed function or selector.
+  for (const [index, entry] of entries.entries()) {
+    const scoped = required.filter(r => applies(r, entry) &&
+      (r.entry || anchored(r, entry.source) || [...ids.get(r)].some(id => entry.source.includes(id))));
+    if (!scoped.length) continue;
+    const ast = parse(entry.source), table = moduleTable(ast);
+    for (const recipe of scoped) {
+      const known = variants.get(recipe);
+      if (recipe.entry) {
+        accept(entry, recipe, ast, known, 'standalone entry');
+        continue;
+      }
+      const recognized = ids.get(recipe);
+      for (const [id, root] of table) {
+        if (!recognized.has(id)) {
+          if (!anchored(recipe, entry.source.slice(root.start, root.end))) continue;
+          recognized.add(id);
+          relocated.push({ recipe, id, index });
+        }
+        const candidates = recipe.anchors ? known : known.filter(v => v.module === id);
+        accept(entry, recipe, root, candidates, `module ${id}`);
+      }
+    }
+  }
+  // A lazy copy preceding discovery may itself have lost an anchor. Revisit
+  // only those potential earlier copies instead of retaining every chunk AST.
+  for (const { recipe, id, index } of relocated) {
+    for (let i = 0; i < index; i++) {
+      const entry = entries[i];
+      if (!applies(recipe, entry) || !entry.source.includes(id)) continue;
+      const root = modules(entry.source).get(id);
+      if (root) accept(entry, recipe, root, variants.get(recipe), `module ${id}`);
     }
   }
   for (const recipe of required) {
     if (matches.some(m => m.requirement === recipe)) continue;
-    // A scope-hoisted utility can replace the module. An existing module must
-    // still match its fingerprint and cannot fall back after a mismatch.
+    if (recipe.appearance) {
+      if (!skipped.has(recipe.appearance)) skipped.set(recipe.appearance, `Missing Rspack ${recipe.kind}.`);
+      continue;
+    }
     const fallback = recipe.standaloneFallback;
     const entry = fallback && entries.find(entry => entry.scope === recipe.scope && entryPath(entry) === fallback.entry);
     if (!entry) throw new Error(`Missing Rspack ${recipe.kind} module ${recipe.module} in ${recipe.scope}.`);
-    const ast = standalone.get(entry) ?? parse(entry.source);
-    standalone.set(entry, ast);
-    const match = matchFunction(ast, [{ ...recipe, ...fallback }], recipe.kind, `standalone entry (${entry.entry})`);
-    matches.push({ ...entry, ...match, requirement: recipe });
+    accept(entry, recipe, parse(entry.source), [{ ...recipe, ...fallback }], 'standalone entry');
   }
-  return matches;
+  // An incompatible presentation feature falls back as a unit across every copy.
+  return matches.filter(m => !skipped.has(m.requirement.appearance));
 }
 
 async function plan(entries, recipes = defaultRecipes) {
-  const matches = collect(entries, recipes);
+  const skipped = new Map(), matches = collect(entries, recipes, skipped);
   const donors = matches.filter(m => m.recipe.kind === 'fast-icon-donor');
   const donor = donors[0] && donors[0].source.slice(donors[0].fn.start, donors[0].fn.end);
   const targets = [], checks = [];
   for (const entry of entries) {
     const edits = matches.filter(m => m.entry === entry.entry && !m.recipe.native).sort((a, b) => b.fn.start - a.fn.start);
     if (!edits.length) continue;
+    if (edits.some((match, i) => i && match.fn.end > edits[i - 1].fn.start)) {
+      throw new Error(`Overlapping Rspack edits in ${entry.entry}.`);
+    }
     let patched = entry.source;
     for (const match of edits) {
       match.patchedFunction = transform(entry.source, match.fn, match.recipe, donor);
@@ -157,7 +213,8 @@ async function plan(entries, recipes = defaultRecipes) {
     targets.push({ entry: entry.entry, sourceSha256: sha256(Buffer.from(entry.source)), patched: Buffer.from(patched),
       kinds: [...new Set(edits.map(m => m.recipe.kind))] });
   }
-  return { targets, checks };
+  return { targets, checks, ...(skipped.size ? { compatibility: { nativeAppearance: true,
+    nativeAppearanceFeatures: [...skipped.keys()], reason: [...skipped.values()].join(' ') } } : {}) };
 }
 
 async function validate(match) {

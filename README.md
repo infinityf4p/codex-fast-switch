@@ -143,10 +143,13 @@ ZIP 安装也可运行 `Restore Original App.command`；源码安装可执行 `n
 
 ## App 版本支持
 
-截至 **2026-09-15** 的实际 App 测试记录：
+官方更新会替换应用文件，后台工具会自动给兼容的新版本重新应用补丁。模块改名或请求增加无关字段时，工具会核对速度选择逻辑和请求字段。遇到不兼容的图标或模型标签时，保留对应的原生外观。若核心逻辑无法确认，工具会停止并提示。等适配发布后，再运行上方安装命令即可更新工具。
+
+部分[测试记录](docs/tested-builds.md)如下。
 
 | 平台 | 已测试的 App 版本 | 验证范围 |
 | --- | --- | --- |
+| macOS Apple Silicon | **26.1209.32027 (39845)** | 隔离副本自动应用、签名及时间戳变化。另用 25471、29030、29803、30866、39845 的官方文件验证模块编号变化 |
 | macOS Apple Silicon | **26.901.41600 (7982)** | 补丁 v0.2.4：Fast/Standard 请求、原生模型控件、本地签名和恢复原版 |
 | macOS Apple Silicon | **26.901.41123 (7942)** | 补丁 v0.1.0：Fast/Standard 请求、自动监控和恢复原版 |
 | Windows x64 | **26.901.41600 (7982)**，Store 包 **26.901.5280.0** | 本地副本、Fast/Standard 请求；revision 2 另有已有会话切换测试 |
@@ -154,7 +157,7 @@ ZIP 安装也可运行 `Restore Original App.command`；源码安装可执行 `n
 | Windows x64 | **26.908.40834 (8881)**，Store 包 **26.908.4834.0** | revision 4：从 8109 的独立 Fast 副本点击原生按钮升级，保留配置重启与官方 EXE 签名；Fast/Standard 请求和紧凑模型控件通过 |
 | Windows x64 | **26.911.61220 (9647)**，Store 包 **26.911.7940.0** | 原生按钮隔离升级已验证；revision 7：保留 GPT-6 Astra 完整名称，Ultra 紫色与实心 Fast 主文字色通过深浅主题验证，Fast/Standard 请求通过 |
 
-补丁按 App 内部代码结构识别兼容性；Windows 还检查官方签名、运行时配对，并校验存在的嵌入式 ASAR 清单。仍兼容的新版本可在退出 App 后自动应用；无法识别时停止修改并提示，Windows 保留可用副本，macOS 保留或恢复该版本的官方原版，不会为打补丁降级官方 App。表外版本、Intel Mac 和 Windows ARM64 尚未实测，不保证所有未来版本都可用。可运行 `node cli.cjs doctor` 检查本机版本是否可识别。
+Windows 还检查官方签名、运行时配对和已有的嵌入式 ASAR 清单。兼容性检查失败时，Windows 保留可用副本，macOS 保留或恢复该版本的官方原版，不会降级官方 App。Intel Mac 和 Windows ARM64 尚未实测。可运行 `node cli.cjs doctor` 检查本机版本是否可识别。
 
 系统要求：macOS 13+ 和支持克隆的 APFS；Windows 10 2004+ / 11 及 Owl 客户端。官方 App 自身的系统要求仍然适用，Linux 不支持安装。macOS 使用本地证书重签名；Windows 旧运行时的补丁 EXE 未签名，已验证的新 Owl 运行时则保留官方 EXE 签名。系统权限或应用控制策略仍可能限制副本运行。
 

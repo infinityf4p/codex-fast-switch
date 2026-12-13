@@ -53,6 +53,41 @@ test('unsupported automatic updates are reported once before quit and a later bu
   assert.equal((await automatic.tick(f.root, f.options)).status, 'idle');
 });
 
+test('a timestamp-only change on the verified installation needs no exit or second installation', async t => {
+  const f = fixture(t);
+  const stamps = time => [[10, 11, 12, 13, time], [20, 21, 22, 23, 24]];
+  tx.saveJson(automatic.statusPath(f.root), { status: 'waiting-for-exit', successStamp: JSON.stringify(stamps(14)) });
+  t.mock.method(tx, 'checkedRecord', () => ({ phase: 'installed' }));
+  const options = { ...f.options, getStamp: () => stamps(15), installed: () => { f.calls.push('verify'); return true; },
+    stopped: () => assert.fail('a verified installation does not require an exit') };
+  const result = await automatic.tick(f.root, options);
+  assert.equal(result.status, 'installed');
+  assert.equal(result.successStamp, JSON.stringify(stamps(15)));
+  assert.equal((await automatic.tick(f.root, options)).status, 'idle');
+  assert.deepEqual(f.calls, ['verify']);
+});
+
+test('timestamp reconciliation never accepts changed bytes, pending repairs or an updater race', async t => {
+  const f = fixture(t);
+  const before = JSON.stringify([[1, 2, 3, 4, 5]]);
+  tx.saveJson(automatic.statusPath(f.root), { successStamp: before });
+  t.mock.method(tx, 'checkedRecord', () => ({ phase: 'installed' }));
+  fs.mkdirSync(path.dirname(path.join(f.root, tx.MARKER)), { recursive: true });
+  tx.saveJson(path.join(f.root, tx.MARKER), { patchId: tx.PATCH_ID });
+  const options = { ...f.options, getStamp: () => [[1, 2, 3, 4, 6]], installed: () => { f.calls.push('verify'); return false; } };
+  for (let i = 0; i < 2; i++) {
+    assert.equal((await automatic.tick(f.root, options)).status, 'waiting-for-exit');
+  }
+  tx.saveJson(automatic.statusPath(f.root), { successStamp: before, needsApply: true });
+  assert.equal((await automatic.tick(f.root, options)).status, 'waiting-for-exit');
+  assert.deepEqual(f.calls, ['verify']);
+  tx.saveJson(automatic.statusPath(f.root), { successStamp: before });
+  let time = 5;
+  const raced = await automatic.tick(f.root, { ...options, getStamp: () => [[1, 2, 3, 4, ++time]], installed: () => true });
+  assert.equal(raced.status, 'waiting-for-update');
+  assert.equal(raced.successStamp, before);
+});
+
 test('phase and completion timestamps reflect progress during a long preparation', async t => {
   const f = fixture(t);
   const install = f.options.install;

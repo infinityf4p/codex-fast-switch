@@ -5,7 +5,7 @@ const crypto = require('node:crypto');
 const { execFileSync } = require('node:child_process');
 const transaction = require('./transaction.cjs');
 const backups = require('./backups.cjs');
-const { restart: performRestart } = require('./restart.cjs');
+const { restart: performRestart, alreadyInstalled } = require('./restart.cjs');
 const signing = require('./signing.cjs');
 const storage = require('./storage.cjs');
 const { copyRuntime } = require('../../core/runtime.cjs');
@@ -43,12 +43,21 @@ function stamp(app) {
     return [stat.dev, stat.ino, stat.size, stat.mtimeMs, stat.ctimeMs];
   });
 }
+function timestampsOnly(before, after) {
+  if (!before || before === after) return false;
+  try {
+    const a = JSON.parse(before), b = JSON.parse(after);
+    return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.length > 0 &&
+      a.every((file, i) => Array.isArray(file) && file.length === 5 && Array.isArray(b[i]) && b[i].length === 5 &&
+        file.slice(0, 3).every((value, j) => value === b[i][j]));
+  } catch { return false; }
+}
 function notify(message) {
   execFileSync(path.join(__dirname, '../../../build/macos/native-helper'), ['notify', message], { stdio: 'ignore', timeout: 35000 });
 }
 async function tick(state = DEFAULT_STATE, { now = Date.now, install = transaction.install, recover = transaction.recover,
   stopped = assertStopped, notifyUser = notify, getStamp = stamp, updaterBusy = sparkleBusy,
-  restartApp = performRestart } = {}) {
+  restartApp = performRestart, installed = alreadyInstalled } = {}) {
   state = path.resolve(state);
   return withLock(state, async () => {
     const config = readOptional(configPath(state));
@@ -78,6 +87,16 @@ async function tick(state = DEFAULT_STATE, { now = Date.now, install = transacti
     const pendingRecovery = ['prepared', 'activated', 'rollback-pending'].includes(record?.phase);
     if (!pendingRecovery && previous.rejectedStamp === currentStamp) return { status: 'rejected-until-next-update' };
     if (updaterBusy(app)) return finish('waiting-for-update');
+    // Finder can touch Info.plist after launch. Refresh the baseline only after
+    // checking the marker, storage helper and content hashes, once per change.
+    if (record?.phase === 'installed' && !previous.needsApply && previous.waitingStamp !== currentStamp &&
+        timestampsOnly(previous.successStamp, currentStamp) && installed(app, state)) {
+      try {
+        if (JSON.stringify(getStamp(app)) !== currentStamp || updaterBusy(app)) return finish('waiting-for-update');
+      } catch { return finish('waiting-for-update'); }
+      return finish('installed', { successStamp: currentStamp, waitingStamp: null, attemptedStamp: null,
+        rejectedStamp: null, needsApply: false, adoptUpdate: false, phase: null, error: null });
+    }
     let adoptUpdate = false;
     try { stopped(app); } catch (error) {
       if (error.code === 'APP_RUNNING') {
@@ -91,7 +110,7 @@ async function tick(state = DEFAULT_STATE, { now = Date.now, install = transacti
             } catch { return finish('waiting-for-update', { error: null }); }
           }
         }
-        if (!adoptUpdate) return finish('waiting-for-exit', { adoptUpdate: false });
+        if (!adoptUpdate) return finish('waiting-for-exit', { adoptUpdate: false, waitingStamp: currentStamp });
       } else {
         return finish('process-check-failed', { error: error.message });
       }
@@ -123,7 +142,7 @@ async function tick(state = DEFAULT_STATE, { now = Date.now, install = transacti
       }
       if (!['installed', 'already-installed'].includes(result.status)) throw new Error(`Patch was not activated: ${result.status}`);
       return finish('installed', { result, successStamp: JSON.stringify(getStamp(app)), rejectedStamp: null,
-        attemptedStamp: null, adoptUpdate: false, needsApply: false, phase: null, error: null });
+        attemptedStamp: null, waitingStamp: null, adoptUpdate: false, needsApply: false, phase: null, error: null });
     } catch (error) {
       if (error.code === 'UPDATE_IN_PROGRESS') return finish('waiting-for-update');
       if (['APP_RUNNING', 'QUIT_TIMEOUT'].includes(error.code)) return finish('waiting-for-exit', { error: error.message });

@@ -83,4 +83,4 @@ async function restart(app, state, { onPhase = () => {}, install = tx.install,
     throw error;
   }
 }
-module.exports = { restart };
+module.exports = { restart, alreadyInstalled };

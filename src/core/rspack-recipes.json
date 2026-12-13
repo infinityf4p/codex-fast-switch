@@ -1,6 +1,8 @@
 [
   {
     "kind": "api-configured-model",
+    "anchors": ["model/list","model_catalog_json","additionalAvailableModels","authMethod"],
+    "contract": "native-model-list",
     "module": "j44z",
     "scope": "webview",
     "fingerprint": "04d5b1be0aa5e7d3c52dcde096be20721ba3bb82139da82552af1ed79b8d942c",
@@ -36,6 +38,7 @@
   {
     "kind": "api-ultrafast-backend",
     "module": "7103",
+    "anchors": ["startupCommand","executablePath","hostConfig","codex_cli_command","spawnInsideWsl"],
     "scope": "main",
     "fingerprint": "cb9550e5bc7953a01b096b06799aeb197dbe737e3861742ed01b88d04cfacc83",
     "patchedFingerprint": "15a9467bc0968b0fbddd56ba3eafd0b30441a25fbd5096653e63beb5050bdcc5",
@@ -84,6 +87,7 @@
   },
   {
     "kind": "ui",
+    "anchors": ["serviceTierAccess","authMethod","isPending","amazonBedrock"],
     "module": "ipV4",
     "scope": "webview",
     "fingerprint": "d76d9154325eda479654946f7b7419eea63a3b4304c5c8e8df4a835949fa3e75",
@@ -94,6 +98,8 @@
   {
     "kind": "saved-request",
     "module": "71817",
+    "anchors": ["readServiceTier","isUsingCopilotInference","configRequirements/read","getAccount"],
+    "contract": "rspack-saved",
     "scope": "main",
     "fingerprint": "c3d18f5f2ca12796493724ac664a87e24441c567407c75b68c26da890bac1b10",
     "path": ["body","body",1,"argument","properties",0,"value","body","body",1,"argument","expressions",1,"arguments",3,"body","body",2,"argument"],
@@ -163,6 +169,8 @@
   {
     "kind": "saved-request",
     "module": "iyUU",
+    "anchors": ["readServiceTier","isUsingCopilotInference","configRequirements/read","getAccount"],
+    "contract": "rspack-saved",
     "scope": "webview",
     "fingerprint": "c3d18f5f2ca12796493724ac664a87e24441c567407c75b68c26da890bac1b10",
     "path": ["body","body",1,"argument","properties",0,"value","body","body",1,"argument","expressions",1,"arguments",3,"body","body",2,"argument"],
@@ -203,6 +211,8 @@
   {
     "kind": "request",
     "module": "71817",
+    "anchors": ["submissionOptions","serviceTier","getAccount","getConversation","readPermissionRefreshEnabled"],
+    "contract": "rspack-submission",
     "scope": "main",
     "fingerprint": "0c11b76a396f65fc5d376d6680656697618de20840fd4cf57e8b40d45fbb9950",
     "path": ["body","body",0,"argument","body","body",7,"declarations",0,"init","argument","arguments",0,"elements",0,"callee","body","body",3,"argument","test"],
@@ -286,6 +296,8 @@
   {
     "kind": "request",
     "module": "iyUU",
+    "anchors": ["submissionOptions","serviceTier","getAccount","getConversation","readPermissionRefreshEnabled"],
+    "contract": "rspack-submission",
     "scope": "webview",
     "fingerprint": "0bb20ab47fefacdae5a2b93fdd7aa305567031b398117ad3ce81f6d29c534d29",
     "path": ["body","body",0,"argument","body","body",6,"declarations",0,"init","argument","arguments",0,"elements",0,"callee","body","body",3,"argument","test"],
@@ -334,6 +346,8 @@
   },
   {
     "kind": "model-name",
+    "anchors": ["stripGptPrefix","trimStart"],
+    "appearance": "model-name",
     "module": "O5Ra",
     "scope": "webview",
     "fingerprint": "1c34ba201a4245747fe52cd8f3d1983b7c839e3becc1ab0e69876d416292b67a",
@@ -342,6 +356,8 @@
   },
   {
     "kind": "default-model-presets",
+    "anchors": ["sliderModelsConfig","stripGptPrefix","removeXHigh"],
+    "appearance": "default-model-presets",
     "module": "TWUU",
     "scope": "webview",
     "fingerprint": "91e468011d0c2115cd9be15a31c28196c46c0bb57b079fe12d60ecf8ebbec3fc",
@@ -349,52 +365,9 @@
     "patchedFingerprint": "c2e3da4feeb3c41571f1e88ff7bddde0df4cde6e71643cf2319f144fa53f53b7"
   },
   {
-    "kind": "compact-model-control",
-    "module": "b6HF",
-    "scope": "webview",
-    "fingerprint": "c5bca4676896b74e8b2cad27bbe85af9c1e3a8761823a5f004f1d64890a799f8",
-    "native": true,
-    "patchedFingerprint": "c5bca4676896b74e8b2cad27bbe85af9c1e3a8761823a5f004f1d64890a799f8",
-    "compatibleVariants": [
-      {
-        "module": "ivi7",
-        "fingerprint": "49fb578981babc19acd947f46d9e7b357c07c6e18c115f3e07a4be9ea6aa47d7",
-        "patchedFingerprint": "49fb578981babc19acd947f46d9e7b357c07c6e18c115f3e07a4be9ea6aa47d7"
-      },
-      {
-        "module": "w5vO",
-        "fingerprint": "d8c97bd9e5a40c4dc70b38f61b12f846325cb9ab455a3907b9741db5401174b4",
-        "patchedFingerprint": "d8c97bd9e5a40c4dc70b38f61b12f846325cb9ab455a3907b9741db5401174b4"
-      },
-      {
-        "module": "w5vO",
-        "fingerprint": "ff15bcc88e363b1b14a36de534cf651f3b35dddcaa4ed101006c2ea0923d86ba",
-        "patchedFingerprint": "ff15bcc88e363b1b14a36de534cf651f3b35dddcaa4ed101006c2ea0923d86ba"
-      },
-      {
-        "module": "tEPw",
-        "fingerprint": "f4e0ea73322e904784eca0659d2d592be85fcb0448dc6e3bb830eb036583981b",
-        "patchedFingerprint": "f4e0ea73322e904784eca0659d2d592be85fcb0448dc6e3bb830eb036583981b"
-      },
-      {
-        "module": "tEPw",
-        "fingerprint": "c3a378a0d88b3fc818b50dacab606f6b40fc62c08d9531fe4707764c0f403336",
-        "patchedFingerprint": "c3a378a0d88b3fc818b50dacab606f6b40fc62c08d9531fe4707764c0f403336"
-      },
-      {
-        "module": "tEPw",
-        "fingerprint": "9b2e054a3e038287ddbdc75d9ed001bf1bc396fc4e3eae2b3c389649469fd11a",
-        "patchedFingerprint": "9b2e054a3e038287ddbdc75d9ed001bf1bc396fc4e3eae2b3c389649469fd11a"
-      },
-      {
-        "module": "KLZb",
-        "fingerprint": "53b23f4cce376277e097d8f796a260728992295518eca45f34d8f9d8f008cbdc",
-        "patchedFingerprint": "53b23f4cce376277e097d8f796a260728992295518eca45f34d8f9d8f008cbdc"
-      }
-    ]
-  },
-  {
     "kind": "fast-icon",
+    "anchors": ["viewBox","M9.80999 17.8302"],
+    "appearance": "fast-icon",
     "module": "GGWF",
     "scope": "webview",
     "fingerprint": "7230f312baabcc5a88f7b13521480d42ee6d644b1e8ed91a29673ea7c045049a",
@@ -424,6 +397,8 @@
   },
   {
     "kind": "fast-icon-donor",
+    "anchors": ["selectedServiceTierIconKind","M11.9125 21.4125"],
+    "appearance": "fast-icon",
     "module": "b6HF",
     "scope": "webview",
     "fingerprint": "7aab8a5049062769b98f75dabe8808557a8b9ee2dc26d95a0fc0c585c84d780c",
