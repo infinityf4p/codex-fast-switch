@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Windows patch revision 17 supports app 26.1209.22210 (38863). Patch and verify both `app.asar` and `webview.asar`, invalidate cached bytecode for edited main-process modules, and recognize the revised native updater, speed controls and filled Fast icon.
+
 - Windows patch revision 16 supports app 26.1120.50957 (30866). Apply the speed request and saved-speed transforms in the standalone app-server host when the main chunk no longer contains those modules. Recognize the revised native updater contract and retain the native model catalog.
 
 - Windows patch revision 15 applies the Ultrafast catalog adapter to the separate app-server host in build 29803. The desktop Speed menu can display and save Ultrafast for the two native GPT-6.2 models.

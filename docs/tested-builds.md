@@ -1,5 +1,11 @@
 # Tested builds
 
+## 2026-12-13 — Windows 38863 compatibility
+
+Windows package **26.1209.2770.0** supplies app **26.1209.22210 (38863)**. Revision **17** handles the split main and renderer archives, including both embedded ASAR hashes and the cached bytecode for edited main-process modules. An isolated copy passed **450 gate checks** and staged **37 archive edits**. Its native model query matched the official copy byte for byte.
+
+The desktop Speed menu completed three GPT-6.2 Sol replies against a loopback endpoint with a dummy API key. Ultrafast sent `ultrafast`, Fast sent `priority`, and Standard omitted `service_tier`. Both archive integrity checks passed. The local suite passed **264 tests** with **11 skips** and **0 failures**. The test used a separate profile. The published package **26.1209.5187.0** was unavailable through the official download and Store fallback during this run.
+
 ## 2026-11-28: Windows 30866 compatibility
 
 The installed official package **26.1120.6357.0** supplied app **26.1120.50957 (30866)**. The older helper stopped on the changed model query while the existing patched copy stayed open. Revision **16** reuses the shared model query and picker adapters, recognizes the Windows request and saved-speed functions in the standalone app-server host, and checks the revised Windows updater contract.

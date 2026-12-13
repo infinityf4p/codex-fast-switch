@@ -5,11 +5,11 @@ const platform = require('./platform.cjs');
 const integrity = require('./integrity.cjs');
 const updater = require('./updater.cjs');
 const { planWindowsArchive: planArchive } = require('./plan.cjs');
-const { patchArchive, sha256 } = require('../../core/archive.cjs');
+const { patchArchiveEntries, owlCodeCacheTarget, sha256 } = require('../../core/archive.cjs');
 const { saveJson, readJson, withLock } = require('../../core/state.cjs');
 
 const PATCH_ID = 'codex-fast-switch-windows-v1';
-const PATCH_REVISION = 16;
+const PATCH_REVISION = 17;
 const configPath = state => path.join(state, 'windows.json');
 const activePath = state => path.join(state, 'windows-active.json');
 const statusPath = state => path.join(state, 'windows-status.json');
@@ -78,6 +78,24 @@ function copyApp(source, target) {
   copy(source, target);
 }
 
+const webviewTarget = target => target.entry.replaceAll('\\', '/').startsWith('webview/');
+async function prepareTargets(source, binding, plan, planUpdater) {
+  const archive = platform.archivePath(source);
+  const prepared = await plan(archive);
+  const targets = [...prepared.targets, ...await planUpdater(archive, binding)];
+  const cache = owlCodeCacheTarget(archive, prepared.splitWebview ? targets.filter(target => !webviewTarget(target)) : targets);
+  if (cache) targets.push({ ...cache, kinds: ['owl-code-cache'] });
+  return { ...prepared, targets };
+}
+
+function patchTargets(archive, targets) {
+  if (!targets.length) return;
+  patchArchiveEntries(archive, targets.map(target => ({ entry: target.entry, transform: bytes => {
+    if (sha256(bytes) !== target.sourceSha256) throw new Error('Source archive changed while patching.');
+    return target.patched;
+  } })));
+}
+
 // Each generation is immutable after publication. One JSON rename publishes it;
 // interruption during copying or patching leaves the previous target available.
 async function install(source, state, { onPhase = () => {}, verify = platform.verify, plan = planArchive,
@@ -102,8 +120,7 @@ async function install(source, state, { onPhase = () => {}, verify = platform.ve
   const id = `${Date.now()}-${crypto.randomUUID()}`;
   let prepared, backendCatalog;
   try {
-    prepared = await plan(platform.archivePath(source));
-    prepared.targets = [...prepared.targets, ...await planUpdater(platform.archivePath(source), { state, id })];
+    prepared = await prepareTargets(source, { state, id }, plan, planUpdater);
     if (prepared.targets.some(t => t.kinds?.includes('api-ultrafast-backend'))) {
       backendCatalog = require('../../core/backend-catalog.cjs').prepare(source, 'win32');
     }
@@ -124,22 +141,21 @@ async function install(source, state, { onPhase = () => {}, verify = platform.ve
     onPhase('copying');
     copy(source, app);
     if (!platform.same(app, original)) throw new Error('Source changed while copying. The previous launch target is preserved.');
-    const originalHeader = integrity.headerHash(app);
+    const originalHeaders = integrity.headerHashes(app);
     onPhase('patching');
-    for (const target of prepared.targets) {
-      patchArchive(platform.archivePath(app), target.entry, bytes => {
-        if (sha256(bytes) !== target.sourceSha256) throw new Error('Source archive changed while patching.');
-        return target.patched;
-      });
-    }
+    patchTargets(platform.archivePath(app), prepared.splitWebview
+      ? prepared.targets.filter(target => !webviewTarget(target)) : prepared.targets);
+    if (prepared.splitWebview) patchTargets(platform.webviewArchivePath(app), prepared.targets.filter(webviewTarget));
     if (prepared.targets.some(t => t.kinds?.includes('api-ultrafast-backend'))) {
       record.backendServiceTiers = require('../../core/backend-catalog.cjs').copy(source, app, 'win32', backendCatalog);
     }
-    record.integrity = integrity.patch(app, originalHeader);
+    record.integrity = integrity.patch(app, originalHeaders);
     record.patched = platform.fingerprint(app);
     record.checks = prepared.checks.length;
     saveJson(path.join(app, 'resources/codex-fast-switch.json'), { patchId: PATCH_ID, revision: PATCH_REVISION, id,
-      archiveSha256: record.patched['resources/app.asar'], checks: record.checks });
+      archiveSha256: record.patched['resources/app.asar'],
+      ...(prepared.splitWebview ? { webviewArchiveSha256: record.patched['resources/webview.asar'] } : {}),
+      checks: record.checks });
     verify(app, { patched: true });
     if (!platform.same(source, original)) throw new Error('The original app updated during preparation. Retry using the new version.');
     if (current) stopped([current.app]);
@@ -176,12 +192,11 @@ function restore(state, { stopped = platform.assertStopped } = {}) {
 }
 async function doctor(source) {
   const info = platform.verify(source);
-  const prepared = await planArchive(platform.archivePath(source));
+  const prepared = await prepareTargets(source, {}, planArchive, updater.planArchive);
   if (prepared.targets.some(t => t.kinds?.includes('api-ultrafast-backend'))) require('../../core/backend-catalog.cjs').prepare(source, 'win32');
-  const targets = [...prepared.targets, ...updater.planArchive(platform.archivePath(source), {})];
   return { status: 'recognized', app: source, ...info, mode: 'local-copy', originalUnchanged: true, gateCases: prepared.checks.length,
     compatibility: prepared.compatibility || { nativeAppearance: false },
-    targets: targets.map(target => ({ entry: target.entry.replaceAll('\\', '/'), kinds: target.kinds })) };
+    targets: prepared.targets.map(target => ({ entry: target.entry.replaceAll('\\', '/'), kinds: target.kinds })) };
 }
 module.exports = { PATCH_ID, PATCH_REVISION, configPath, activePath, statusPath, readOptional, checkedActive, status, resolveSource,
   contained, assertSeparate, copyApp, install, restore, doctor, saveJson, withLock };

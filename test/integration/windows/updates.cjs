@@ -55,7 +55,7 @@ async function snapshotInstalled(previousState, state) {
   const directory = path.join(state, 'versions', id), app = path.join(directory, 'app');
   fs.mkdirSync(directory, { recursive: true });
   store.copyApp(previous.app, app);
-  const archive = platform.archivePath(app), originalHeader = integrity.headerHash(app), targets = [];
+  const archive = platform.archivePath(app), originalHeaders = integrity.headerHashes(app), targets = [];
   for (const entry of asar.listPackage(archive).map(file => file.replaceAll('\\', '/').replace(/^\//, ''))
     .filter(file => file.startsWith('.vite/build/') && file.endsWith('.js'))) {
     const source = asar.extractFile(archive, path.normalize(entry)).toString('utf8');
@@ -75,7 +75,7 @@ async function snapshotInstalled(previousState, state) {
   assert.equal(targets.length, 1);
   const { entry, source, binding } = targets[0];
   patchArchive(archive, entry, () => Buffer.from(source.slice(0, binding.start) + JSON.stringify({ state, id }) + source.slice(binding.end)));
-  const record = { ...previous, id, app, integrity: integrity.patch(app, originalHeader), patched: platform.fingerprint(app) };
+  const record = { ...previous, id, app, integrity: integrity.patch(app, originalHeaders), patched: platform.fingerprint(app) };
   store.saveJson(path.join(app, 'resources/codex-fast-switch.json'), { patchId: store.PATCH_ID, revision: record.revision, id,
     archiveSha256: record.patched['resources/app.asar'], checks: record.checks });
   platform.verify(app, { patched: true });

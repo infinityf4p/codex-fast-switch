@@ -83,4 +83,16 @@ function patchArchiveEntries(archive, edits) {
   }
   return { headerSha256: sha256(headerText), patchedArchiveSha256: sha256(result) };
 }
-module.exports = { sha256, walk, patchArchive, patchArchiveEntries };
+function owlCodeCacheTarget(archive, targets) {
+  const entry = '.owl-cjs-cache.json';
+  if (!Object.hasOwn(asar.getRawHeader(archive).header.files, entry)) return null;
+  const bytes = asar.extractFile(archive, entry);
+  const manifest = JSON.parse(bytes);
+  const stale = targets.map(target => target.entry.replaceAll('\\', '/')).filter(name => Object.hasOwn(manifest, name));
+  if (!stale.length) return null;
+  // The cached bytecode represents the original source of these modules.
+  for (const name of stale) delete manifest[name];
+  return { entry, sourceSha256: sha256(bytes), patched: Buffer.from(JSON.stringify(manifest)) };
+}
+
+module.exports = { sha256, walk, patchArchive, patchArchiveEntries, owlCodeCacheTarget };

@@ -1,8 +1,13 @@
+const fs = require('node:fs');
+const path = require('node:path');
 const { planArchive } = require('../../core/adaptive.cjs');
+const { planSplitArchives } = require('../../core/rspack.cjs');
 const pickerRecipes = require('../../core/picker-recipe.json');
 const features = ['fast-icon', 'compact-model-control', 'compact-colors', ...pickerRecipes.map(recipe => recipe.kind)];
 
 async function planWindowsArchive(archive, { plan = planArchive } = {}) {
+  const webview = path.join(path.dirname(archive), 'webview.asar');
+  if (fs.existsSync(webview)) return { ...await planSplitArchives(archive, webview), splitWebview: true };
   const disabled = new Set(), reasons = [];
   let options = [];
   while (true) {

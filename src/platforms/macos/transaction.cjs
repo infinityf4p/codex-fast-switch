@@ -4,7 +4,7 @@ const os = require('node:os');
 const crypto = require('node:crypto');
 const { execFileSync } = require('node:child_process');
 const asar = require('@electron/asar');
-const { sha256, patchArchiveEntries } = require('../../core/archive.cjs');
+const { sha256, patchArchiveEntries, owlCodeCacheTarget } = require('../../core/archive.cjs');
 const { assertStopped, identityFiles, discoverApp, webviewArchivePath } = require('./platform.cjs');
 const { planArchive } = require('../../core/adaptive.cjs');
 const signing = require('./signing.cjs');
@@ -81,7 +81,7 @@ async function stage(app, destination, plan, metadata, state) {
   const split = plan.splitWebview;
   const isWebview = target => target.entry.replaceAll('\\', '/').startsWith('webview/');
   const mainTargets = split ? targets.filter(target => !isWebview(target)) : targets;
-  const cache = split && invalidateCodeCache(mainArchive, mainTargets);
+  const cache = split && owlCodeCacheTarget(mainArchive, mainTargets);
   if (cache) mainTargets.push(cache);
   execFileSync('/bin/cp', ['-cR', app, destination]);
   const plist = path.join(destination, 'Contents/Info.plist');
@@ -121,17 +121,6 @@ async function stage(app, destination, plan, metadata, state) {
   signing.sign(destination, state, { entitlements: path.join(__dirname, 'local-entitlements.plist'),
     identity, expectedCertificateSha256: identity.certificateSha256 });
   return identity.certificateSha256;
-}
-
-function invalidateCodeCache(archive, targets) {
-  const entry = '.owl-cjs-cache.json';
-  if (!Object.hasOwn(asar.getRawHeader(archive).header.files, entry)) return null;
-  const bytes = asar.extractFile(archive, entry);
-  const manifest = JSON.parse(bytes);
-  const stale = targets.filter(target => Object.hasOwn(manifest, target.entry));
-  if (!stale.length) return null;
-  for (const target of stale) delete manifest[target.entry];
-  return { entry, sourceSha256: sha256(bytes), patched: Buffer.from(JSON.stringify(manifest)) };
 }
 
 async function planApp(app) {

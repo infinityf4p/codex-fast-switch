@@ -62,7 +62,7 @@ function recordFor(state, id) {
 
 function hasSourceChanges(source, running, currentStamp) {
   if (running.sourceStamp === currentStamp) return false;
-  const files = platform.identityFiles();
+  const files = platform.identityFiles(source);
   let previous, current;
   try { previous = JSON.parse(running.sourceStamp); current = JSON.parse(currentStamp); } catch {}
   const valid = value => Array.isArray(value) && value.length === files.length + 1 && value[0] === source &&

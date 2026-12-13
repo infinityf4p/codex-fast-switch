@@ -27,6 +27,7 @@ function native(action, data = {}, { env = process.env } = {}) {
   return result ? JSON.parse(result.replace(/^\uFEFF/, '')) : null;
 }
 const archivePath = app => path.join(app, 'resources/app.asar');
+const webviewArchivePath = app => path.join(app, 'resources/webview.asar');
 function metadata(app) {
   asar.uncacheAll();
   const pkg = JSON.parse(asar.extractFile(archivePath(app), 'package.json'));
@@ -68,6 +69,7 @@ function discoverApp(explicit) {
 const binaryPath = app => path.join(app, 'ChatGPT.exe');
 const identityFiles = app => ['ChatGPT.exe', 'chrome.dll', 'resources/codex.exe', 'resources/app.asar',
   'owl-shell-runtime.json', 'resources/owl-app.ini',
+  ...app && fs.existsSync(webviewArchivePath(app)) ? ['resources/webview.asar'] : [],
   ...app && fs.existsSync(path.join(app, 'resources/codex-fast-service-tiers.json'))
     ? ['resources/codex-fast-service-tiers.json'] : []];
 const stamp = app => JSON.stringify([app, ...identityFiles(app).map(file => {
@@ -116,4 +118,4 @@ function assertRuntime(node) {
   return node;
 }
 module.exports = { DEFAULT_STATE, nativeScript, native, requireWindows, metadata, normalizeApp, discoverApp, archivePath,
-  binaryPath, identityFiles, stamp, fingerprint, same, verify, verifySignedRuntime, processes, assertStopped, requestQuit, openApp, assertRuntime, assertIndependentWorker };
+  webviewArchivePath, binaryPath, identityFiles, stamp, fingerprint, same, verify, verifySignedRuntime, processes, assertStopped, requestQuit, openApp, assertRuntime, assertIndependentWorker };

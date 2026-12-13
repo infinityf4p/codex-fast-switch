@@ -1,4 +1,5 @@
 const asar = require('@electron/asar');
+const path = require('node:path');
 const walk = require('acorn-walk');
 const vm = require('node:vm');
 const { sha256 } = require('./archive.cjs');
@@ -263,9 +264,10 @@ async function planSplitArchives(main, webview) {
   const scripts = archive => asar.listPackage(archive).map(file => file.replaceAll('\\', '/').slice(1))
     .filter(file => file.endsWith('.js') && (file.startsWith('.vite/build/') || file.startsWith('webview/')));
   const mainFiles = scripts(main), webviewFiles = scripts(webview);
+  const renderer = webviewFiles.map(file => path.normalize(file));
   if (mainFiles.some(file => file.startsWith('webview/')) || webviewFiles.some(file => file.startsWith('.vite/')) ||
-      !isRspack(webview, webviewFiles)) throw new Error('Cannot recognize the split Codex webview archive.');
-  return plan([...archiveEntries(main, mainFiles), ...archiveEntries(webview, webviewFiles)]);
+      !isRspack(webview, renderer)) throw new Error('Cannot recognize the split Codex webview archive.');
+  return plan([...archiveEntries(main, mainFiles.map(file => path.normalize(file))), ...archiveEntries(webview, renderer)]);
 }
 
 module.exports = { modules, collect, transform, plan, validate, isRspack, planArchive, planSplitArchives };

@@ -59,15 +59,17 @@ test('Windows tray activation preserves explicit profile paths without forwardin
   assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
 });
 
-async function fixture(t) {
+async function fixture(t, { split = false } = {}) {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'codex-fast-windows-')));
   t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 3 }));
   const source = path.join(root, 'Original app');
   const state = path.join(root, 'State with spaces');
   const unpacked = path.join(root, 'archive-source');
+  const renderer = split ? path.join(root, 'webview-source') : unpacked;
   fs.mkdirSync(path.join(source, 'resources'), { recursive: true });
-  fs.mkdirSync(path.join(unpacked, 'webview/assets'), { recursive: true });
-  fs.writeFileSync(path.join(unpacked, 'webview/assets/main.js'), snippets.join('\n'));
+  fs.mkdirSync(unpacked, { recursive: true });
+  fs.mkdirSync(path.join(renderer, 'webview/assets'), { recursive: true });
+  fs.writeFileSync(path.join(renderer, 'webview/assets/main.js'), snippets.join('\n'));
   fs.writeFileSync(path.join(unpacked, 'untouched.txt'), 'preserve this content');
   async function build(version = '1') {
     fs.writeFileSync(path.join(unpacked, 'package.json'), JSON.stringify({ name: 'openai-codex-electron',
@@ -75,10 +77,12 @@ async function fixture(t) {
       codexWindowsPackagePublisher: 'CN=50BDFD77-8903-4850-9FFE-6E8522F64D5B' }));
     // ASAR returns its output stream before the final writes have finished.
     await finished(await asar.createPackage(unpacked, platform.archivePath(source)));
+    if (split) await finished(await asar.createPackage(renderer, platform.webviewArchivePath(source)));
     const executable = NtExecutable.createEmpty(false, false);
     const resources = NtExecutableResource.from(executable);
     resources.replaceResourceEntryFromString('INTEGRITY', 'ELECTRONASAR', 1033,
-      JSON.stringify([{ file: 'resources\\app.asar', alg: 'SHA256', value: integrity.headerHash(source) }]));
+      JSON.stringify(Object.entries(integrity.headerHashes(source)).map(([name, value]) =>
+        ({ file: name.replaceAll('/', '\\'), alg: 'SHA256', value }))));
     resources.replaceResourceEntryFromString('UNRELATED', 'TEST', 1033, 'preserve this resource');
     resources.outputResource(executable);
     fs.writeFileSync(path.join(source, 'ChatGPT.exe'), Buffer.from(executable.generate()));
@@ -140,6 +144,44 @@ test('Windows archive hashes must match the executable resource and duplicate re
   parsed.resources.replaceResourceEntryFromString('INTEGRITY', 'ELECTRONASAR', 0, '[]');
   parsed.resources.outputResource(parsed.executable);
   assert.throws(() => integrity.read(Buffer.from(parsed.executable.generate())), /uniquely identify/);
+});
+
+test('Windows split archives are patched and verified together, with stale main bytecode removed', async t => {
+  const f = await fixture(t, { split: true });
+  const main = '.vite/build/updater.js';
+  const webview = 'webview/assets/main.js';
+  const cache = '.owl-cjs-cache.json';
+  fs.mkdirSync(path.join(f.unpacked, '.vite/build'), { recursive: true });
+  fs.writeFileSync(path.join(f.unpacked, main), 'original updater');
+  fs.writeFileSync(path.join(f.unpacked, cache), JSON.stringify({ [main]: 'stale', 'untouched.txt': 'keep' }));
+  await f.build();
+  const original = platform.fingerprint(f.source);
+  const before = integrity.verify(f.source);
+  const edit = (archive, entry, text) => ({ entry: path.normalize(entry),
+    sourceSha256: sha256(asar.extractFile(archive, path.normalize(entry))), patched: Buffer.from(text) });
+  const installed = await f.install({
+    plan: async () => ({ splitWebview: true, targets: [edit(platform.webviewArchivePath(f.source), webview, 'patched UI')], checks: [] }),
+    planUpdater: archive => [edit(archive, main, 'patched updater')],
+  });
+  const appArchive = platform.archivePath(installed.app);
+  const webviewArchive = platform.webviewArchivePath(installed.app);
+  const after = integrity.verify(installed.app);
+  assert.notEqual(after.headerSha256, before.headerSha256);
+  assert.notEqual(after.webviewHeaderSha256, before.webviewHeaderSha256);
+  assert.equal(asar.extractFile(appArchive, path.normalize(main)).toString(), 'patched updater');
+  assert.equal(asar.extractFile(webviewArchive, path.normalize(webview)).toString(), 'patched UI');
+  assert.deepEqual(JSON.parse(asar.extractFile(appArchive, cache)), { 'untouched.txt': 'keep' });
+  assert.equal(platform.same(f.source, original), true);
+  const active = store.checkedActive(f.state);
+  assert.equal(active.patched['resources/webview.asar'], sha256(fs.readFileSync(webviewArchive)));
+  const parsed = integrity.read(fs.readFileSync(platform.binaryPath(installed.app)));
+  parsed.manifest.push({ ...parsed.targets['resources/webview.asar'], file: 'Resources/WebView.asar' });
+  parsed.resources.replaceResourceEntryFromString('INTEGRITY', 'ELECTRONASAR', 1033, JSON.stringify(parsed.manifest));
+  parsed.resources.outputResource(parsed.executable);
+  assert.throws(() => integrity.read(Buffer.from(parsed.executable.generate())), /ambiguous.*webview\.asar/);
+  patchArchive(webviewArchive, webview, () => Buffer.from('tampered UI'));
+  assert.throws(() => integrity.verify(installed.app), /does not match.*webview\.asar/);
+  assert.equal(platform.same(installed.app, active.patched), false);
 });
 
 test('Windows CLI preserves the failure phase and message for diagnosis', { skip: process.platform !== 'win32' }, async t => {
