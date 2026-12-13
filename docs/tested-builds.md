@@ -1,5 +1,19 @@
 # Tested builds
 
+## 2026-12-13 — Windows update compatibility
+
+The x64 archives below came from the official MSIX release host. A second pass hid the Rspack module IDs and full request and saved-speed function fingerprints. It also hid full native model-query fingerprints on 29803 and later. Both passes produced identical edited bytes and check results. The counts include updater and code-cache edits.
+
+| Windows build | MSIX | Archive edits | Speed checks |
+| --- | --- | ---: | ---: |
+| 27194 | 26.1111.2228.0 | 32 | 450 |
+| 29803 | 26.1117.4957.0 | 30 | 675 |
+| 30866 | 26.1120.6357.0 | 35 | 642 |
+| 38863 | 26.1209.2770.0 | 37 | 450 |
+| 40556 | 26.1209.5187.0 | 37 | 450 |
+
+The previously unavailable 40556 archives and backend were accessible for this run. A local test on macOS used their original bytes, a synthetic executable resource and simulated process events. The installer analyzed the source once across Quit and reopen, verified both output archive hashes, and kept the same copy after the renderer timestamp changed. This test did not exercise Windows signature validation, MSIX deployment, desktop launch or live model requests. Separate regression tests covered source replacement, interrupted handoffs and rollback retention.
+
 ## 2026-12-13 — macOS compatibility across updates
 
 Five signed builds were checked twice. The second pass hid all known Rspack module IDs and the full request and saved-speed function fingerprints. For the three newer builds it also hid the full native model-query fingerprints. Both passes produced identical edits and check results on each build.

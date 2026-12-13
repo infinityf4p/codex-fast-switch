@@ -10,6 +10,10 @@ const { saveJson, readJson, withLock } = require('../../core/state.cjs');
 
 const PATCH_ID = 'codex-fast-switch-windows-v1';
 const PATCH_REVISION = 17;
+const newId = () => `${Date.now()}-${crypto.randomUUID()}`;
+// A diagnostic report can carry a one-use plan only inside this process.
+// Never deserialize staged edits from a ticket or from the state directory.
+const preflights = new WeakMap();
 const configPath = state => path.join(state, 'windows.json');
 const activePath = state => path.join(state, 'windows-active.json');
 const statusPath = state => path.join(state, 'windows-status.json');
@@ -31,6 +35,15 @@ function checkedActive(state) {
     throw new Error('The installed copy is missing or points outside the state directory.');
   }
   return record;
+}
+function matchesMarker(record) {
+  const file = path.join(record.app, 'resources/codex-fast-switch.json');
+  if (!fs.lstatSync(file, { throwIfNoEntry: false })?.isFile() ||
+      !contained(fs.realpathSync(record.app), fs.realpathSync(file))) return false;
+  const marker = readOptional(file);
+  return marker?.patchId === PATCH_ID && marker.id === record.id && marker.revision === record.revision &&
+    typeof marker.archiveSha256 === 'string' && marker.archiveSha256 === record.patched?.['resources/app.asar'] &&
+    marker.webviewArchiveSha256 === record.patched['resources/webview.asar'];
 }
 function status(state) {
   return { state, configuration: readOptional(configPath(state)), active: checkedActive(state), lastCheck: readOptional(statusPath(state)) };
@@ -85,7 +98,9 @@ async function prepareTargets(source, binding, plan, planUpdater) {
   const targets = [...prepared.targets, ...await planUpdater(archive, binding)];
   const cache = owlCodeCacheTarget(archive, prepared.splitWebview ? targets.filter(target => !webviewTarget(target)) : targets);
   if (cache) targets.push({ ...cache, kinds: ['owl-code-cache'] });
-  return { ...prepared, targets };
+  const backendCatalog = targets.some(t => t.kinds?.includes('api-ultrafast-backend'))
+    ? require('../../core/backend-catalog.cjs').prepare(source, 'win32') : undefined;
+  return { ...prepared, targets, backendCatalog };
 }
 
 function patchTargets(archive, targets) {
@@ -99,9 +114,11 @@ function patchTargets(archive, targets) {
 // Each generation is immutable after publication. One JSON rename publishes it;
 // interruption during copying or patching leaves the previous target available.
 async function install(source, state, { onPhase = () => {}, verify = platform.verify, plan = planArchive,
-  stopped = platform.assertStopped, copy = copyApp, planUpdater = updater.planArchive } = {}) {
+  stopped = platform.assertStopped, copy = copyApp, planUpdater = updater.planArchive, preflight } = {}) {
   state = path.resolve(state);
   source = platform.normalizeApp(source);
+  const prior = preflights.get(preflight);
+  preflights.delete(preflight);
   assertSeparate(source, state);
   const current = checkedActive(state);
   if ((current?.revision ?? 1) > PATCH_REVISION) throw new Error('The installed copy requires a newer Fast Switch installer.');
@@ -117,13 +134,14 @@ async function install(source, state, { onPhase = () => {}, verify = platform.ve
     }
   }
   onPhase('recognizing');
-  const id = `${Date.now()}-${crypto.randomUUID()}`;
-  let prepared, backendCatalog;
+  // Verify the source again after Quit. A Store replacement at the same path
+  // must never inherit the older archive edits, updater binding or catalog.
+  const reusable = prior?.state === state && prior.source === source &&
+    JSON.stringify(prior.original) === JSON.stringify(original);
+  const id = reusable ? prior.id : newId();
+  let prepared;
   try {
-    prepared = await prepareTargets(source, { state, id }, plan, planUpdater);
-    if (prepared.targets.some(t => t.kinds?.includes('api-ultrafast-backend'))) {
-      backendCatalog = require('../../core/backend-catalog.cjs').prepare(source, 'win32');
-    }
+    prepared = reusable ? prior.prepared : await prepareTargets(source, { state, id }, plan, planUpdater);
   } catch (error) {
     if (!error.code) error.code = 'UNSUPPORTED_PATCH';
     throw error;
@@ -132,7 +150,7 @@ async function install(source, state, { onPhase = () => {}, verify = platform.ve
   const app = path.join(directory, 'app');
   fs.mkdirSync(directory, { recursive: true });
   if (!contained(fs.realpathSync(state), fs.realpathSync(directory))) throw new Error('The versions directory must stay inside the state directory.');
-  const record = { patchId: PATCH_ID, revision: PATCH_REVISION, id, app, source, original,
+  const record = { patchId: PATCH_ID, revision: PATCH_REVISION, id, previousId: current?.id, app, source, original,
     ...(prepared.compatibility ? { compatibility: prepared.compatibility } : {}),
     sourceStamp: platform.stamp(source), ...info, phase: 'staging' };
   const journal = path.join(directory, 'record.json');
@@ -146,8 +164,8 @@ async function install(source, state, { onPhase = () => {}, verify = platform.ve
     patchTargets(platform.archivePath(app), prepared.splitWebview
       ? prepared.targets.filter(target => !webviewTarget(target)) : prepared.targets);
     if (prepared.splitWebview) patchTargets(platform.webviewArchivePath(app), prepared.targets.filter(webviewTarget));
-    if (prepared.targets.some(t => t.kinds?.includes('api-ultrafast-backend'))) {
-      record.backendServiceTiers = require('../../core/backend-catalog.cjs').copy(source, app, 'win32', backendCatalog);
+    if (prepared.backendCatalog) {
+      record.backendServiceTiers = require('../../core/backend-catalog.cjs').copy(source, app, 'win32', prepared.backendCatalog);
     }
     record.integrity = integrity.patch(app, originalHeaders);
     record.patched = platform.fingerprint(app);
@@ -190,13 +208,22 @@ function restore(state, { stopped = platform.assertStopped } = {}) {
   return { status: current ? 'restored' : 'already-original', originalUnchanged: true,
     nextStep: 'Open the original Codex / ChatGPT app from the Start menu. Local copies are retained in the state directory.' };
 }
-async function doctor(source) {
-  const info = platform.verify(source);
-  const prepared = await prepareTargets(source, {}, planArchive, updater.planArchive);
-  if (prepared.targets.some(t => t.kinds?.includes('api-ultrafast-backend'))) require('../../core/backend-catalog.cjs').prepare(source, 'win32');
-  return { status: 'recognized', app: source, ...info, mode: 'local-copy', originalUnchanged: true, gateCases: prepared.checks.length,
+async function doctor(source, { state, verify = platform.verify, plan = planArchive, planUpdater = updater.planArchive } = {}) {
+  const stamp = state && platform.stamp(source);
+  const info = verify(source);
+  const binding = state ? { state: path.resolve(state), id: newId() } : {};
+  const original = state && platform.fingerprint(source);
+  const prepared = await prepareTargets(source, binding, plan, planUpdater);
+  const report = { status: 'recognized', app: source, ...info, mode: 'local-copy', originalUnchanged: true, gateCases: prepared.checks.length,
     compatibility: prepared.compatibility || { nativeAppearance: false },
     targets: prepared.targets.map(target => ({ entry: target.entry.replaceAll('\\', '/'), kinds: target.kinds })) };
+  if (state) {
+    if (platform.stamp(source) !== stamp && !platform.same(source, original)) {
+      throw new Error('The official app changed during the compatibility check. Retry the update.');
+    }
+    preflights.set(report, { ...binding, source, original, prepared });
+  }
+  return report;
 }
 module.exports = { PATCH_ID, PATCH_REVISION, configPath, activePath, statusPath, readOptional, checkedActive, status, resolveSource,
-  contained, assertSeparate, copyApp, install, restore, doctor, saveJson, withLock };
+  contained, matchesMarker, assertSeparate, copyApp, install, restore, doctor, saveJson, withLock };

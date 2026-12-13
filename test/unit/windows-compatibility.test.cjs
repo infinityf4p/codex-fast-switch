@@ -103,6 +103,28 @@ test('the reviewed Rspack updater preserves native operations and changes only W
   ]) assert.throws(() => adapt(changed, {}, new Set()), { code: 'UNSUPPORTED_UPDATER' });
 });
 
+test('modern updater tolerates reordered options, independent idle hooks and different log text', () => {
+  const reordered = split.replace('nativeAddon:e,', '').replace('allowed:()', 'nativeAddon:e,allowed:()')
+    .replace('Failed to check for updates', 'Update check failed').replace('Failed to install update', 'Installation failed')
+    .replace('onIdleInstallRegistered:()=>this.onIdleWindowsInstallRegistered?.(),', '');
+  for (const source of [reordered, modern.replace('this.options.onInstallUpdatesAborted?.(),!1',
+    'this.options.macIdleUpdateRecords?.finish("aborted"),this.options.onInstallUpdatesAborted?.(),!1')]) {
+    const output = adapt(source, {}, new Set()).toString();
+    const otherMethods = text => parse(text).body[0].body.body.filter(m => m.key.name !== 'initializeWindowsUpdater')
+      .map(m => text.slice(m.start, m.end));
+    assert.deepEqual(otherMethods(output), otherMethods(source));
+  }
+  for (const changed of [
+    reordered.replace('"Update check failed"', 'this.quit()'),
+    reordered.replace('nativeAddon:e,', 'nativeAddon:e,nativeAddon:e,'),
+    reordered.replace('nativeAddon:e,', '...options,nativeAddon:e,'),
+    reordered.replace('this.inAppUpdatesLaunchPolicy', 'this.otherPolicy'),
+    reordered.replace('async e=>{await this.prepareWindowsUpdate?.(e)}', 'async()=>{await this.prepareWindowsUpdate?.()}'),
+    reordered.replace('this.prepareWindowsUpdate?.(e)', 'this.prepareWindowsUpdate?.(false)'),
+    reordered.replace('e=>this.setInstallProgressPercent(e)', 'e=>this.setInstallProgressPercent(0)'),
+  ]) assert.throws(() => adapt(changed, {}, new Set()), { code: 'UNSUPPORTED_UPDATER' });
+});
+
 test('modern native readiness requires the ready lifecycle and forwards operation arguments and failure', async () => {
   const Manager = vm.runInNewContext(modern + ';Manager', { process: { platform: 'win32' } });
   const manager = new Manager();

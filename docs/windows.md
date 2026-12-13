@@ -4,9 +4,15 @@ The Windows implementation prepares a separate local Codex copy. Newer Owl runti
 
 The one-click commands install the latest successfully tested main build, including the identity support described here; fixed v0.2.5 Release installers predate it. This is a local manifest registration using `Add-AppxPackage -Register`, not an external-location sparse package. Only one Fast installation can own this identity per Windows user. A second state directory is rejected while another installation owns it. Activation through `IApplicationActivationManager` preserves an explicit user-data directory. A stopped current generation also checks its identity before launch, even when no patch update is needed.
 
-Each update publishes a new directory under `versions` and changes `windows-active.json` to select it. Stable shortcuts read this record when opened; old generations remain available for recovery. A repaired legacy `ChatGPT.lnk` also opens the active Fast copy, while the Store-registered ChatGPT entry opens the official app. Identical shortcut names or icons do not identify the executable. The copy normally shares the original app's personal profile and conversations, so it is not an independent user environment.
+Each update publishes a new directory under `versions` and changes `windows-active.json` to select it. Stable shortcuts read this record when opened. A repaired legacy `ChatGPT.lnk` also opens the active Fast copy, while the Store-registered ChatGPT entry opens the official app. The copy normally shares the original app's personal profile and conversations.
+
+New installations record the previous active copy for rollback. The idle monitor checks that the new copy is running and both copies match their recorded hashes before pruning older installations. Pending handoffs and running older copies postpone cleanup. Unrecognized directories and copies without matching records or markers are preserved. Existing installations gain this rollback link on their next successful copy update.
 
 ## Native Update Button
+
+Run the current installer once to refresh the monitor. A healthy revision 17 copy stays on revision 17. Compatible updates can move Rspack modules, reorder updater options or change log messages. The two reviewed initialization and install signatures remain paired. Changes to callback targets, argument forwarding, update policy or core speed logic still stop installation before Quit.
+
+The update helper prepares the archive edits, updater binding and backend catalog before requesting Quit. It keeps the plan in memory for one installation in the same state directory. After Quit it verifies the official source again and compares file hashes. A different path or changed content triggers fresh analysis. The monitor also checks the installed marker and file contents after timestamp changes so it can refresh its baseline while the app is running.
 
 Revision 17 supports app 26.1209.22210 (38863). Windows now ships the main process and renderer in separate ASAR files. The patch verifies and updates both archives together, clears stale bytecode for edited main-process modules and recognizes the revised Windows updater interface.
 

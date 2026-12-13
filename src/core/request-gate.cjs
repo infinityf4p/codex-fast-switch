@@ -13,6 +13,8 @@ const rspackSelectors = [
 // Pin the whole read method, including policy, model lookup and Copilot handling.
 // The surrounding factory also contains independent write and settings methods.
 const savedMethods = new Map([
+  // The merged Windows main bundle calls its policy helpers directly.
+  ['a58c8705d593c1bea892ed215464a27d05876c8b025b413f0881c6aafabf6b2e', '6365c822f770dc0cf8eaba7c621c222ee49dd9999ac9453f92f03d2cb765bb73'],
   ['e99a0ddfdf435806e2364b07f839040cee142df27743b463411f38e5e50144d8', '15e2ae121bc3f75b252fdf4adb78b7f26a0d450ee470d60cf7a0a9503477a714'],
   ['450914f49186f51307e0fd5663834b3c81929a6be8b0d3573a10e7e088c99112', 'b0a4e7b973c7690f5abc944c245d157eada117c9da2bc0ad96a4b515b43b0d18'],
   ['a6542139c06a583f89466550135b69d7cddf80896af4ad3fd703780fe7965b3f', 'eff7ee280cadc67de80caff84fd7749091f374b81fa48c472363f8aec6c1138c'],

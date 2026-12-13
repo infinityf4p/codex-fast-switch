@@ -10,6 +10,7 @@ const { NtExecutable, NtExecutableResource } = require('resedit');
 const integrity = require('../../src/platforms/windows/integrity.cjs');
 const platform = require('../../src/platforms/windows/platform.cjs');
 const store = require('../../src/platforms/windows/store.cjs');
+const cleanup = require('../../src/platforms/windows/cleanup.cjs');
 const automatic = require('../../src/platforms/windows/automatic.cjs');
 const { launch } = require('../../src/platforms/windows/cli.cjs');
 const { planArchive } = require('../../src/core/adaptive.cjs');
@@ -115,6 +116,45 @@ test('Windows install publishes a verified copy, preserves the source, and resto
   assert.equal(platform.same(f.source, original), true);
   assert.equal(fs.existsSync(result.app), true);
   assert.equal(store.restore(f.state, f.options).status, 'already-original');
+});
+
+test('Windows restart reuses the verified plan once and binds the updater to the published copy', async t => {
+  const f = await fixture(t);
+  let running = true, binding, report, scans = 0;
+  const result = await launch(f.state, f.source, {
+    restart: true, verify: f.options.verify,
+    preflight: async (source, options) => {
+      report = await store.doctor(source, { ...options, plan: file => { scans++; return f.options.plan(file); },
+        planUpdater: (file, target) => { binding = target; return []; } });
+      return report;
+    },
+    processes: () => running ? [{ path: platform.binaryPath(f.source) }] : [],
+    quit: () => { assert.equal(scans, 1); running = false; },
+    install: (source, state, options) => f.install({ ...options, plan: () => assert.fail('second scan after Quit') }),
+    open: app => integrity.verify(app),
+  });
+  assert.equal(result.status, 'installed');
+  assert.deepEqual(binding, { id: store.checkedActive(f.state).id, state: f.state });
+  assert.equal(JSON.stringify(report).includes('patched'), false);
+  store.restore(f.state, f.options);
+  const next = await f.install({ preflight: report });
+  assert.notEqual(next.app, result.app);
+});
+
+test('Windows preflight cannot be replayed from JSON, across states, or after a source replacement', async t => {
+  const f = await fixture(t);
+  for (const change of ['json', 'state', 'source']) {
+    const state = change === 'state' ? path.join(f.root, 'Other') : f.state;
+    let preflight = await store.doctor(f.source, { ...f.options, state });
+    if (change === 'json') preflight = JSON.parse(JSON.stringify(preflight));
+    if (change === 'source') await f.build('2');
+    await assert.rejects(f.install({ preflight, plan: () => { throw new Error('fresh analysis'); } }), /fresh analysis/);
+    assert.equal(store.checkedActive(f.state), null);
+  }
+  await assert.rejects(store.doctor(f.source, { ...f.options, state: f.state, plan: async archive => {
+    fs.appendFileSync(path.join(f.source, 'chrome.dll'), 'replacement');
+    return f.options.plan(archive);
+  } }), /changed during the compatibility check/);
 });
 
 test('Windows rejects unknown backend speed metadata before copying or publishing an app', async t => {
@@ -305,6 +345,98 @@ test('tampered local copies cannot be reused or launched', async t => {
   fs.appendFileSync(path.join(result.app, 'ChatGPT.exe'), 'changed');
   await assert.rejects(f.install(), /copy has changed/);
   await assert.rejects(launch(f.state, f.source, { processes: () => [], open: () => assert.fail('must not launch') }), /copy has changed/);
+});
+
+test('Windows monitor adopts healthy copies and timestamp changes without a quit or another generation', async t => {
+  const f = await fixture(t);
+  await f.install();
+  const active = store.checkedActive(f.state);
+  store.saveJson(store.configPath(f.state), { enabled: true });
+  const options = { resolve: () => f.source, stopped: () => assert.fail('must not wait for exit'),
+    install: () => assert.fail('must not install again') };
+  const check = async () => {
+    const result = await automatic.tick(f.state, options);
+    assert.equal(result.result.status, 'already-installed');
+    assert.equal(result.successStamp, platform.stamp(f.source));
+    assert.equal(result.activeId, active.id);
+    assert.equal((await automatic.tick(f.state, options)).status, 'idle');
+  };
+  await check();
+  const file = platform.archivePath(f.source), modified = fs.statSync(file).mtimeMs + 5000;
+  fs.utimesSync(file, new Date(modified), new Date(modified));
+  await check();
+  assert.deepEqual(fs.readdirSync(path.join(f.state, 'versions')), [active.id]);
+});
+
+test('Windows monitor rejects racing updates, same-size replacements and invalid installed copies', async t => {
+  const f = await fixture(t);
+  await f.install();
+  const active = store.checkedActive(f.state);
+  store.saveJson(store.configPath(f.state), { enabled: true });
+  const options = { resolve: () => f.source,
+    stopped: () => { throw Object.assign(new Error('open'), { code: 'APP_RUNNING' }); },
+    install: () => assert.fail('must not install while running') };
+  let reads = 0;
+  const race = await automatic.tick(f.state, { ...options, getStamp: app => reads++ ? 'changed' : platform.stamp(app) });
+  assert.equal(race.status, 'waiting-for-update');
+  assert.equal(race.successStamp, undefined);
+  for (const file of [path.join(f.source, 'chrome.dll'), path.join(active.app, 'resources/codex-fast-switch.json'),
+    path.join(active.app, 'resources/app.asar')]) {
+    const original = fs.readFileSync(file);
+    if (file.endsWith('.json')) store.saveJson(file, { ...store.readOptional(file), id: 'other' });
+    else fs.writeFileSync(file, Buffer.alloc(original.length));
+    const later = Date.now() + 5000;
+    fs.utimesSync(file, new Date(later), new Date(later));
+    store.saveJson(store.statusPath(f.state), { status: 'enabled' });
+    assert.equal((await automatic.tick(f.state, options)).status, 'waiting-for-exit');
+    assert.equal((await automatic.tick(f.state, options)).status, 'waiting-for-exit');
+    assert.equal(store.readOptional(store.statusPath(f.state)).successStamp, undefined);
+    fs.writeFileSync(file, original);
+  }
+});
+
+test('Windows retains the previous working generation until the next copy is running and verified', async t => {
+  const f = await fixture(t);
+  const copies = [];
+  for (const version of ['1', '2', '3']) {
+    if (version !== '1') await f.build(version);
+    await f.install();
+    copies.push(store.checkedActive(f.state));
+  }
+  const [old, previous, active] = copies;
+  const prune = (...running) => cleanup.prune(f.state, active, {
+    processes: () => running.map(r => ({ path: platform.binaryPath(r.app) })),
+  });
+  assert.equal(active.previousId, previous.id);
+  assert.equal(prune(), 'pending');
+  assert.equal(prune(old, active), 'pending');
+  const update = path.join(f.state, 'windows-update.json');
+  store.saveJson(update, { status: 'reopening', fromId: old.id });
+  assert.equal(prune(active), 'pending');
+  fs.unlinkSync(update);
+  const oldRoot = path.dirname(old.app);
+  const extra = path.join(oldRoot, 'personal.txt');
+  fs.writeFileSync(extra, 'not owned');
+  prune(active);
+  assert.ok(fs.existsSync(extra));
+  fs.unlinkSync(extra);
+  const file = path.join(previous.app, 'chrome.dll'), bytes = fs.readFileSync(file);
+  fs.appendFileSync(file, 'changed');
+  prune(active);
+  assert.ok(fs.existsSync(old.app));
+  fs.writeFileSync(file, bytes);
+  const marker = path.join(old.app, 'resources/codex-fast-switch.json');
+  const original = store.readOptional(marker);
+  store.saveJson(marker, { ...original, id: active.id });
+  prune(active);
+  assert.ok(fs.existsSync(old.app));
+  store.saveJson(marker, original);
+  prune(active);
+  assert.equal(fs.existsSync(oldRoot), false);
+  assert.ok(platform.same(previous.app, previous.patched));
+  assert.ok(platform.same(active.app, active.patched));
+  assert.equal(store.checkedActive(f.state).id, active.id);
+  assert.ok(platform.same(f.source, active.original));
 });
 
 test('Windows monitoring waits for exit and retries rejected builds only when the source changes', async t => {

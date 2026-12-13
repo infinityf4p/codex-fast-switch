@@ -54,6 +54,8 @@ curl -fsSL https://infinityf4p.github.io/codex-fast-switch/install.sh | /bin/sh
 
 也可以直接下载并双击 [install.cmd](https://infinityf4p.github.io/codex-fast-switch/install.cmd)，无需手动解压或安装 npm 依赖。
 
+已有安装运行一次最新脚本即可升级后台。之后照常在 **Codex Fast** 里点更新。若 Microsoft Store 已在后台更新原版，正常退出 Fast 后会自动同步，直接重开也会检查。仅时间戳变化时不重打补丁。新版启动且上一版通过校验后，后台保留上一份副本用于回滚，跳过使用中或无法确认归属的副本。
+
 Windows 的补丁副本位于 `%LOCALAPPDATA%\Codex Fast Switch\versions\<id>\app`。安装后使用固定的 **Codex Fast** 开始菜单入口或 ZIP 包中的 `Open Codex Fast.cmd`；启动器读取当前版本记录，启动前检查是否需要同步本机官方新版。
 
 默认安装会把当前用户桌面、开始菜单及任务栏快捷方式目录中，可识别的原版和旧副本 `.lnk` 统一接到补丁启动器。监控器也会纠正 App 启动后重新写入的版本路径。原版快捷方式先备份，卸载时恢复；带自定义参数或由所有用户共用的快捷方式保留。商店自动生成的应用入口仍打开原版，固定的是商店入口时需取消固定并改为固定 **Codex Fast**。退出时使用 `Ctrl+Q` 或托盘菜单的 Quit，关闭窗口可能只是最小化到托盘。
@@ -149,6 +151,7 @@ ZIP 安装也可运行 `Restore Original App.command`；源码安装可执行 `n
 
 | 平台 | 已测试的 App 版本 | 验证范围 |
 | --- | --- | --- |
+| Windows x64 | **26.1209.41427 (40556)** | 官方归档与后端数据、模拟退出与重开。另用 27194、29803、30866、38863 验证模块和更新器识别。40556 尚未实测 Windows 桌面启动 |
 | macOS Apple Silicon | **26.1209.32027 (39845)** | 隔离副本自动应用、签名及时间戳变化。另用 25471、29030、29803、30866、39845 的官方文件验证模块编号变化 |
 | macOS Apple Silicon | **26.901.41600 (7982)** | 补丁 v0.2.4：Fast/Standard 请求、原生模型控件、本地签名和恢复原版 |
 | macOS Apple Silicon | **26.901.41123 (7942)** | 补丁 v0.1.0：Fast/Standard 请求、自动监控和恢复原版 |

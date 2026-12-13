@@ -1,4 +1,9 @@
 const walk = require('acorn-walk');
+const { parse, shape } = require('../../core/adaptive.cjs');
+const signatures = require('./updater-interfaces.json');
+const fragment = text => shape(parse(text).body[0].expression).fingerprint;
+const idleCallback = fragment('()=>this.onIdleWindowsInstallRegistered?.()');
+const macAbort = fragment('this.options.macIdleUpdateRecords?.finish("aborted")');
 
 const member = (node, key) => node?.type === 'MemberExpression' && !node.computed && node.property.name === key;
 const own = (node, key) => member(node, key) && node.object.type === 'ThisExpression';
@@ -8,18 +13,56 @@ function some(root, type, predicate) {
   return found;
 }
 
+// Compare copies of the methods. Keep all policy checks, callback bodies,
+// updater bindings, argument forwarding and failure paths in the fingerprint.
+function signature(definition) {
+  const method = structuredClone(definition);
+  const name = method.key.name;
+  if (name === 'initializeWindowsUpdater') {
+    const constructors = [];
+    walk.simple(method, { NewExpression(node) {
+      if (node.arguments[0]?.type === 'ObjectExpression' &&
+          node.arguments[0].properties.some(p => p.key?.name === 'onInstallReadinessChanged')) constructors.push(node);
+    } });
+    if (constructors.length !== 1) return null;
+    const options = constructors[0].arguments[0], fields = options.properties;
+    if (!fields.every(p => p.type === 'Property' && p.kind === 'init' && !p.computed && p.key.type === 'Identifier') ||
+        new Set(fields.map(p => p.key.name)).size !== fields.length) return null;
+    const idle = fields.find(p => p.key.name === 'onIdleInstallRegistered');
+    if (idle && shape(idle.value).fingerprint !== idleCallback) return null;
+    options.properties = fields.filter(p => p !== idle)
+      .sort((a, b) => a.key.name < b.key.name ? -1 : a.key.name > b.key.name ? 1 : 0);
+  }
+  if (name === 'installUpdatesIfAvailable') {
+    const failure = method.value.body.body.at(-1)?.argument?.expressions;
+    if (failure?.length === 4 && shape(failure[1]).fingerprint === macAbort) failure.splice(1, 1);
+  }
+  // Only the literal message may change. Keep the receiver, log arguments
+  // and expressions with side effects in the comparison.
+  walk.simple(method, { CallExpression(node) {
+    const message = node.arguments[0];
+    if (member(node.callee, 'error') && own(node.callee.object, 'logger') &&
+        (message?.type === 'Literal' && typeof message.value === 'string' ||
+         message?.type === 'TemplateLiteral' && !message.expressions.length)) {
+      node.arguments[0] = { type: 'Literal', value: '' };
+    }
+  } });
+  return shape(method).fingerprint;
+}
+
 function supportsContract(body) {
   const definitions = body.body.filter(node => node.type === 'MethodDefinition' && !node.computed);
   const names = ['initializeWindowsUpdater', 'setUpdateReady', 'setUpdateLifecycleState',
     'getIsUpdateReady', 'checkForUpdates', 'installUpdatesIfAvailable'];
   if (names.some(name => definitions.filter(node => node.key.name === name).length !== 1)) return false;
   if (definitions.some(node => names.includes(node.key.name) && (node.static || node.kind !== 'method'))) return false;
-  // Rspack builds add operation arguments, readiness/lifecycle coupling and a
-  // renamed native callback. Accept the reviewed interface as a whole; an
-  // initializer fingerprint alone would not validate those changed methods.
-  const { shape } = require('../../core/adaptive.cjs');
-  if (require('./updater-interfaces.json').some(contract => names.every(name =>
-    shape(definitions.find(node => node.key.name === name)).fingerprint === contract.methods[name]))) return true;
+  // Keep initialization and install parameters paired. A changed modern
+  // interface must never fall through to the legacy, zero-argument adapter.
+  if (definitions.some(d => ['installUpdatesIfAvailable', 'checkForUpdates'].includes(d.key.name) && d.value.params.length)) {
+    const actual = Object.fromEntries(definitions.filter(d => names.includes(d.key.name)).map(d => [d.key.name, signature(d)]));
+    const matches = contract => Object.entries(contract).every(([key, value]) => actual[key] === value);
+    return matches(signatures.common) && signatures.operations.some(matches);
+  }
   const methods = Object.fromEntries(definitions.map(node => [node.key.name, node.value]));
   const ready = methods.setUpdateReady.params[0], lifecycle = methods.setUpdateLifecycleState.params[0];
   if (ready?.type !== 'Identifier' || lifecycle?.type !== 'Identifier' ||

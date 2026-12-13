@@ -52,6 +52,8 @@ Run in PowerShell:
 
 Or download and double-click [install.cmd](https://infinityf4p.github.io/codex-fast-switch/install.cmd). No manual extraction or npm dependency installation is required.
 
+Run the current installer once to update an existing monitor. Then use Update inside **Codex Fast**. After a Microsoft Store update, the monitor syncs the copy on normal exit. Opening it again also checks for changes. Timestamp changes alone do not trigger a new copy. Once the new copy is running and its predecessor passes verification, the monitor keeps that predecessor for rollback and skips copies in use or with unclear ownership.
+
 Windows keeps patched copies in `%LOCALAPPDATA%\Codex Fast Switch\versions\<id>\app`. Use the stable **Codex Fast** Start menu shortcut or `Open Codex Fast.cmd` from the ZIP; the launcher reads the active generation and checks for a newer installed official version before opening a stopped copy.
 
 Default installation redirects recognized original and older-copy `.lnk` files in the current user's Desktop, Start menu and taskbar shortcut directories to the patched launcher. Monitoring also repairs version-specific links rewritten when the app starts. Original links are backed up and restored on uninstall; custom arguments and shared all-user shortcuts are preserved. Store-generated application entries still open the original app. Replace a pin to that Store entry with **Codex Fast**. Quit with **Ctrl+Q** or the tray's Quit command; closing a window may leave the app running in the tray.
@@ -147,6 +149,7 @@ Selected [test results](docs/tested-builds.md) follow.
 
 | Platform | Tested app version | Coverage |
 | --- | --- | --- |
+| Windows x64 | **26.1209.41427 (40556)** | Official archives and backend data with simulated quit and reopen. Module and updater checks also covered 27194, 29803, 30866 and 38863. Windows desktop launch on 40556 remains unverified |
 | macOS Apple Silicon | **26.1209.32027 (39845)** | Automatic application, signing and timestamp reconciliation on an isolated copy. Module relocation checks on stock builds 25471, 29030, 29803, 30866 and 39845 |
 | macOS Apple Silicon | **26.901.41600 (7982)** | Patch v0.2.4: Fast/Standard requests, native model control, local signing, and restoration |
 | macOS Apple Silicon | **26.901.41123 (7942)** | Patch v0.1.0: Fast/Standard requests, monitoring, and restoration |

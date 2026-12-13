@@ -64,6 +64,47 @@ function plan(state, { allowInstalledRuntime = false } = {}) {
   return { state, realState: fs.realpathSync(state), targets, apps, roots };
 }
 
+// Called only by the idle monitor under the installation lock. Use the
+// previous active pointer, not directory timestamps, to select the rollback.
+function prune(state, active, { processes = platform.processes } = {}) {
+  if (active?.phase !== 'installed' || !active.previousId || active.id === active.previousId) return;
+  const { apps, roots } = plan(state, { allowInstalledRuntime: true });
+  const rollback = roots.find(dir => path.basename(dir) === active.previousId);
+  if (!rollback || !apps.includes(active.app) || !apps.includes(path.join(rollback, 'app'))) return;
+  const older = roots.filter(dir => /^\d{13}-/.test(path.basename(dir)) && dir !== path.dirname(active.app) &&
+    Number(path.basename(dir).split('-')[0]) < Number(active.previousId.split('-')[0]));
+  if (!older.length) return;
+  const job = store.readOptional(path.join(state, 'windows-update.json'));
+  if (job?.reopen || ['preparing', 'waiting-for-exit', 'installing', 'reopening'].includes(job?.status) ||
+      fs.readdirSync(state).some(name => /^windows-update-[a-f0-9-]{36}\.json$/.test(name))) return 'pending';
+  const running = new Set(processes(apps).map(p => p.path.toLowerCase()));
+  const inUse = app => running.has(platform.binaryPath(app).toLowerCase());
+  if (!inUse(active.app) || older.some(dir => inUse(path.join(dir, 'app')))) return 'pending';
+  function installed(dir) {
+    const record = store.readOptional(path.join(dir, 'record.json'));
+    if (record?.patchId !== store.PATCH_ID || record.id !== path.basename(dir) || record.app !== path.join(dir, 'app') ||
+        record.phase !== 'installed' || !apps.includes(record.app) || !record.patched ||
+        fs.existsSync(path.join(dir, '.identity-refresh-pending'))) return null;
+    return store.matchesMarker(record) ? record : null;
+  }
+  const previous = installed(rollback);
+  if (!previous || installed(path.dirname(active.app))?.previousId !== active.previousId ||
+      !platform.same(previous.app, previous.patched) ||
+      !platform.same(active.app, active.patched)) return;
+  const ownedFiles = new Set(['record.json', 'AppxManifest.xml', 'resources.pri']);
+  for (const dir of older) {
+    try {
+      const record = installed(dir);
+      if (!record || !fs.readdirSync(dir).every(name => {
+        const info = checkedPath(dir, path.join(dir, name));
+        return info.isFile() ? ownedFiles.has(name) : info.isDirectory() && ['app', 'assets'].includes(name);
+      })) continue;
+      if (store.checkedActive(state)?.id !== active.id) return;
+      fs.rmSync(dir, { recursive: true, maxRetries: 2 });
+    } catch (error) { console.warn('Skipped older Windows copy:', error.message); }
+  }
+}
+
 function workerRunning(state) {
   const binary = path.join(state, 'agent', 'node.exe');
   if (!fs.existsSync(binary)) return false;
@@ -104,4 +145,4 @@ async function remove(prepared, { onPhase = () => {}, timeoutMs = 30000 } = {}) 
   fs.rmdirSync(watcher);
 }
 
-module.exports = { plan, remove };
+module.exports = { plan, prune, remove };

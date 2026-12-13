@@ -349,16 +349,21 @@ test('timestamp-only source changes do not offer the same update again', t => {
 
 test('update installation waits for exit before publishing and reopening the new generation', async t => {
   const f = fixture(t), events = [];
+  const report = { status: 'recognized' };
   let exited = false;
   let next;
   const userData = path.join(f.root, 'profile');
   await updates.install(f.state, f.running.id, {
     resolve: () => f.source, verify: () => {}, same: () => true, stamp: () => '2',
-    preflight: async source => { assert.equal(source, f.source); events.push('preflight'); },
+    preflight: async (source, options) => {
+      assert.equal(source, f.source); assert.equal(options.state, f.state);
+      events.push('preflight'); return report;
+    },
     ready: async () => { events.push('ready'); return userData; },
     stopped: apps => { if (apps.includes(f.running.app) && !exited) throw Object.assign(new Error('running'), { code: 'APP_RUNNING' }); },
     wait: async () => { events.push('exit'); exited = true; },
-    installCopy: async () => {
+    installCopy: async (source, state, options) => {
+      assert.equal(options.preflight, report);
       assert.equal(exited, true);
       const intent = store.readOptional(updates.jobPath(f.state));
       assert.equal(intent.reopen.userData, userData);

@@ -64,12 +64,12 @@ async function launch(state, source, { restart = false, onPhase = () => {}, time
     return { status: 'opened', app: active.app };
   }
   onPhase('checking-compatibility');
-  await preflight(source);
+  const report = await preflight(source, { state, verify });
   const running = await quitAndWait(apps, { onPhase, timeoutMs, processes, quit, now, wait });
   const previousApp = running.some(item => item.path.toLowerCase() === platform.binaryPath(active?.app || source).toLowerCase()) && active ? active.app : source;
   let activatingApp;
   try {
-    const result = await install(source, state, { onPhase });
+    const result = await install(source, state, { onPhase, preflight: report });
     if (!['installed', 'already-installed'].includes(result.status)) throw new Error(`Patch was not installed: ${result.status}`);
     if (processes(apps).length) return { ...result, reopened: false, restartRequired: true,
       message: 'The patch is installed. Quit the reopened Codex app, then open Codex Fast to use the updated copy.' };

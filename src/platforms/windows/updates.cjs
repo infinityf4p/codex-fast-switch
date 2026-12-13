@@ -68,10 +68,12 @@ function hasSourceChanges(source, running, currentStamp) {
   const valid = value => Array.isArray(value) && value.length === files.length + 1 && value[0] === source &&
     value.slice(1).every(stats => Array.isArray(stats) && stats.length === 3 && stats.every(Number.isFinite));
   if (!valid(previous) || !valid(current)) return !platform.same(source, running.original);
+  if (files.length !== Object.keys(running.original).length || files.some(file => !Object.hasOwn(running.original, file))) return true;
   // Runtime initialization can change file timestamps without changing the installed build.
   // Hash only files with changed metadata so polling does not reread every large binary.
-  return files.some((file, index) => JSON.stringify(previous[index + 1]) !== JSON.stringify(current[index + 1]) &&
-    sha256(fs.readFileSync(path.join(source, file))) !== running.original[file]);
+  return files.some((file, index) => previous[index + 1][0] !== current[index + 1][0] ||
+    JSON.stringify(previous[index + 1]) !== JSON.stringify(current[index + 1]) &&
+      sha256(fs.readFileSync(path.join(source, file))) !== running.original[file]);
 }
 
 function check(state, id, { resolve = store.resolveSource, metadata = platform.metadata, stamp = platform.stamp } = {}) {
@@ -109,7 +111,6 @@ async function install(state, id, { ready, installCopy = launcher.install, resol
       const running = recordFor(state, id);
       const active = store.checkedActive(state);
       const source = resolve(state);
-      verify(source);
       if (!same(running.app, running.patched)) throw new Error('The running copy changed. Run install.cmd again.');
       stopped([source]);
       const job = { id: crypto.randomUUID(), fromId: id, workerPid: process.pid, status: 'preparing', startedAt: new Date(now()).toISOString() };
@@ -122,7 +123,7 @@ async function install(state, id, { ready, installCopy = launcher.install, resol
         save({});
         // Check compatibility while the user's app is still running. The helper
         // must not signal readiness (and allow quit) for an unsupported update.
-        await preflight(source);
+        const report = await preflight(source, { state, verify });
         save({ status: 'waiting-for-exit' });
         userData = await ready();
         if (!validProfile(userData)) {
@@ -142,7 +143,8 @@ async function install(state, id, { ready, installCopy = launcher.install, resol
         const environment = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
           /^(SystemRoot|WINDIR|COMSPEC|ProgramFiles(?:\(x86\))?|ProgramW6432|PATH|PATHEXT|USERPROFILE|HOMEDRIVE|HOMEPATH|HOME|APPDATA|LOCALAPPDATA|TEMP|TMP|TMPDIR|CODEX_HOME|CODEX_ELECTRON_USER_DATA_PATH|LANG|LC_ALL|OTEL_SDK_DISABLED)$/i.test(key)));
         save({ status: 'installing', reopen: { userData, environment, requestedAt: new Date(now()).toISOString() } });
-        const installed = await installCopy(latestSource, state, { onPhase: phase => save({ status: 'installing', phase }) });
+        const installed = await installCopy(latestSource, state, { preflight: report,
+          onPhase: phase => save({ status: 'installing', phase }) });
         if (!['installed', 'already-installed'].includes(installed.status)) throw new Error('The updated copy was not installed.');
         stopped([latestSource, running.app]);
         save({ status: 'reopening', app: installed.app });
@@ -178,4 +180,4 @@ async function install(state, id, { ready, installCopy = launcher.install, resol
   }
 }
 
-module.exports = { check, checkForUpdates, install, recover, recordFor, jobPath };
+module.exports = { check, checkForUpdates, hasSourceChanges, install, recover, recordFor, jobPath };
