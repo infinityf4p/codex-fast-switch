@@ -85,7 +85,7 @@ test('a shipped standalone app-server host must receive the speed adapter', asyn
 test('a required main module can move into the standalone app-server host registry', async () => {
   const requirement = { ...recipe, scope: 'main', module: '123', compatibleVariants: [{ module: '456' }] };
   const entry = { entry: '.vite/build/app-server-host.js', scope: 'main',
-    source: `(()=>{ var factories={456(m){m.exports=${source};}},cache={};module.exports=factories; })();` };
+    source: `!function(){globalThis.debugId='fixture'}();(()=>{ var factories={456(m){m.exports=${source};}},cache={};module.exports=factories; })();` };
   const result = await plan([entry], [requirement]);
   assert.equal(result.targets.length, 1);
   assert.equal(result.targets[0].patched.toString(), entry.source.replace(source, patched));

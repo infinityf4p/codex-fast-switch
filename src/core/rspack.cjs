@@ -17,9 +17,10 @@ function modules(source) {
 
 function moduleTable(ast) {
   const tables = [];
-  // Standalone utility bundles keep their numeric module table inside the bootstrap.
-  const bootstrap = ast.body[0]?.expression;
-  if (ast.body.length === 1 && bootstrap?.type === 'CallExpression' &&
+  // Standalone utilities keep their numeric module table in the final bootstrap,
+  // which can follow a debug ID preamble.
+  const bootstrap = ast.body.at(-1)?.expression;
+  if (bootstrap?.type === 'CallExpression' &&
       bootstrap.callee.type === 'ArrowFunctionExpression' && bootstrap.arguments.length === 0) {
     const declaration = bootstrap.callee.body.body?.[0];
     for (const binding of declaration?.declarations ?? []) {

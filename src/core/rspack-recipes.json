@@ -22,6 +22,11 @@
         "patchedFingerprint": "b620e4d0465c9cccfd2d0c38aee43be1632bfeea073dcd5923a4b975c9eba0c4"
       },
       {
+        "fingerprint": "5cbacc8746ef4563198167e950ea1a998d9509049a8ad043e788ddfdf21e0eb3",
+        "native": true,
+        "patchedFingerprint": "5cbacc8746ef4563198167e950ea1a998d9509049a8ad043e788ddfdf21e0eb3"
+      },
+      {
         "fingerprint": "8f6588ea9af9b95d4e29a62ae612d27bf738e130b5e19b82eaaaa1e9e89f64b2",
         "native": true,
         "patchedFingerprint": "8f6588ea9af9b95d4e29a62ae612d27bf738e130b5e19b82eaaaa1e9e89f64b2"
@@ -142,6 +147,11 @@
         "module": "26089",
         "fingerprint": "1766fd5ca6aaf20b6de5fc455aff46b7401023ea3ed5f13b0ca2700d19ff8acd",
         "patchedFingerprint": "779793482256d69e7efb3c7bfbca6bee56af308e245ebbd4abf43c58bfb897a1"
+      },
+      {
+        "module": "50631",
+        "fingerprint": "1766fd5ca6aaf20b6de5fc455aff46b7401023ea3ed5f13b0ca2700d19ff8acd",
+        "patchedFingerprint": "779793482256d69e7efb3c7bfbca6bee56af308e245ebbd4abf43c58bfb897a1"
       }
     ]
   },
@@ -170,6 +180,11 @@
       },
       {
         "module": "ESPJ",
+        "fingerprint": "8d1a0cad78ffc16242fec9fd263b3bc1512577e6b91ef68ceab7ce40856e4979",
+        "patchedFingerprint": "b7f1190870264ce1ed750e083c9c2b17e32b0ea270164636ae19c71cb21d22b1"
+      },
+      {
+        "module": "sRfQ",
         "fingerprint": "8d1a0cad78ffc16242fec9fd263b3bc1512577e6b91ef68ceab7ce40856e4979",
         "patchedFingerprint": "b7f1190870264ce1ed750e083c9c2b17e32b0ea270164636ae19c71cb21d22b1"
       },
@@ -246,6 +261,13 @@
         "fingerprint": "830f4abdfbf51c3ae514590afb5df7fa7dcfa4e5e59072104ccfb1c0a79feedc",
         "savedScope": "conversation",
         "patchedFingerprint": "c1a5cdd558fdf8cf837e60231a88c37ed0c299fbd4275c8594d83d7f9cc93321"
+      },
+      {
+        "module": "50631",
+        "fingerprint": "df5921e3fa2dc6411d38d9b096bb97deb1be54b8e3b9d8b408a6a4ed1a3b2493",
+        "path": ["body","body",0,"argument","body","body",8,"declarations",0,"init","argument","arguments",0,"elements",0,"callee","body","body",3,"argument","test"],
+        "savedScope": "conversation",
+        "patchedFingerprint": "0104bb1f0d5f7c8643a6366065335beedcf7dbab11edcd75163989da381213a2"
       }
     ]
   },
@@ -281,6 +303,13 @@
         "fingerprint": "ed33ff891b43b740a52d09e64cb0c46315f54c28e7a2c2d8c88762fc894072c1",
         "savedScope": "conversation",
         "patchedFingerprint": "708c6ed5a30698cdf609312527e9d86e648d28ba5e15480c0f8291822e3d2306"
+      },
+      {
+        "module": "sRfQ",
+        "fingerprint": "2677b6cfd76e93893bc0d69533bc69a77a2edcf2b4f24016eef1d7026b4ea38c",
+        "path": ["body","body",0,"argument","body","body",7,"declarations",0,"init","argument","arguments",0,"elements",0,"callee","body","body",3,"argument","test"],
+        "savedScope": "conversation",
+        "patchedFingerprint": "88705b8655815038355197cd2e4223f3d7d3364b72aca03d26602030c21a2994"
       },
       {
         "module": "Euaq",
@@ -341,6 +370,11 @@
         "patchedFingerprint": "c3a378a0d88b3fc818b50dacab606f6b40fc62c08d9531fe4707764c0f403336"
       },
       {
+        "module": "tEPw",
+        "fingerprint": "9b2e054a3e038287ddbdc75d9ed001bf1bc396fc4e3eae2b3c389649469fd11a",
+        "patchedFingerprint": "9b2e054a3e038287ddbdc75d9ed001bf1bc396fc4e3eae2b3c389649469fd11a"
+      },
+      {
         "module": "KLZb",
         "fingerprint": "53b23f4cce376277e097d8f796a260728992295518eca45f34d8f9d8f008cbdc",
         "patchedFingerprint": "53b23f4cce376277e097d8f796a260728992295518eca45f34d8f9d8f008cbdc"
@@ -364,6 +398,10 @@
       },
       {
         "module": "uNXp",
+        "fingerprint": "7230f312baabcc5a88f7b13521480d42ee6d644b1e8ed91a29673ea7c045049a"
+      },
+      {
+        "module": "aElL",
         "fingerprint": "7230f312baabcc5a88f7b13521480d42ee6d644b1e8ed91a29673ea7c045049a"
       },
       {
